@@ -1,9 +1,7 @@
-import os
-
 import matplotlib.pyplot as plt
 import streamlit as st
 
-from salary_data import DATA_PATH, load_survey
+from salary_data import DATA_DIR, available_years, load_survey
 
 
 @st.cache_data
@@ -14,14 +12,18 @@ def load_data():
 def show_explore_page():
     st.title("Explore Software Engineer Salaries")
 
-    if not os.path.exists(DATA_PATH):
-        st.error(f"`{DATA_PATH}` not found. Download the Stack Overflow 2023 survey data (see README).")
+    if not available_years():
+        st.error(f"No survey files in `{DATA_DIR}/`. Run `python download_data.py` (see README).")
         return
     df = load_data()
+    years = sorted(df["Year"].unique())
+    year = st.sidebar.selectbox("Survey year", ["All years"] + [int(y) for y in years], index=0)
+    if year != "All years":
+        df = df[df["Year"] == year]
 
     st.write(
         """
-    ### Stack Overflow Developer Survey 2023
+    ### Stack Overflow Developer Survey 2022-2026
     """
     )
 
@@ -52,4 +54,8 @@ def show_explore_page():
 
     data = df.groupby("YearsCodePro")["Salary"].mean().sort_index()
     st.line_chart(data)
+
+    if year == "All years":
+        st.write("#### Median Salary by Survey Year")
+        st.line_chart(df.groupby("Year")["Salary"].median())
 

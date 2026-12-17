@@ -1,15 +1,20 @@
 """Train and evaluate salary models on a held-out test set, then save the best one.
 
-Usage:  python train_model.py [--data data_2023/survey_results_public.csv]
+Usage:  python download_data.py && python train_model.py
 
-Writes saved_steps.pkl (used by the app) and metrics.json (results table).
+Pools the Stack Overflow surveys of 2022-2026 (Year is a feature, so the model can follow
+salary trends). Reports a random 80/20 hold-out and, separately, a forward-looking check:
+train on earlier years, test on the latest year. Writes saved_steps.pkl.gz (used by the app)
+and metrics.json (results table).
 """
 import argparse
+import gzip
 import json
 import pickle
 
 import numpy as np
 import pandas as pd
+from sklearn.base import clone
 from sklearn.compose import ColumnTransformer
 from sklearn.dummy import DummyRegressor
 from sklearn.ensemble import RandomForestRegressor
@@ -20,16 +25,16 @@ from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import OneHotEncoder
 from sklearn.tree import DecisionTreeRegressor
 
-from salary_data import DATA_PATH, load_survey
+from salary_data import DATA_DIR, load_survey
 
 SEED = 0
-FEATURES = ["Country", "EdLevel", "YearsCodePro"]
+FEATURES = ["Year", "Country", "EdLevel", "YearsCodePro"]
 
 
 def make_pipeline(model):
     pre = ColumnTransformer(
         [("cat", OneHotEncoder(handle_unknown="ignore"), ["Country", "EdLevel"])],
-        remainder="passthrough",  # YearsCodePro stays numeric
+        remainder="passthrough",  # Year and YearsCodePro stay numeric
     )
     return Pipeline([("prep", pre), ("model", model)])
 
@@ -44,8 +49,9 @@ def candidates():
         ),
         "Random Forest": (
             RandomForestRegressor(random_state=SEED, n_jobs=-1),
-            {"model__n_estimators": [100, 300], "model__max_depth": [None, 8, 12],
-             "model__min_samples_leaf": [5, 20]},
+            # large leaves keep the saved model small (a few MB) at no cost in accuracy
+            {"model__n_estimators": [100], "model__max_depth": [None, 14],
+             "model__min_samples_leaf": [20, 50, 100]},
         ),
     }
 
@@ -58,7 +64,7 @@ def scores(y_true, y_pred):
     }
 
 
-def train(df, test_size=0.2, cv=5):
+def train(df, test_size=0.2, cv=3):
     X, y = df[FEATURES], df["Salary"]
     X_tr, X_te, y_tr, y_te = train_test_split(X, y, test_size=test_size, random_state=SEED)
     results, fitted = {}, {}
@@ -85,14 +91,25 @@ def train(df, test_size=0.2, cv=5):
     return results, fitted, best_name, (len(X_tr), len(X_te))
 
 
+def temporal_check(df, results, fitted):
+    """Fit each model's chosen hyper-parameters on earlier years, test on the latest year."""
+    last = df["Year"].max()
+    tr, te = df[df["Year"] < last], df[df["Year"] == last]
+    out = {"test_year": int(last), "n_train": len(tr), "n_test": len(te), "models": {}}
+    for name, est in fitted.items():
+        model = clone(est).fit(tr[FEATURES], tr["Salary"])
+        out["models"][name] = scores(te["Salary"], model.predict(te[FEATURES]))
+    return out
+
+
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--data", default=DATA_PATH)
-    ap.add_argument("--out", default="saved_steps.pkl")
+    ap.add_argument("--data-dir", default=DATA_DIR)
+    ap.add_argument("--out", default="saved_steps.pkl.gz")
     ap.add_argument("--metrics", default="metrics.json")
     args = ap.parse_args()
 
-    df = load_survey(args.data)
+    df = load_survey(args.data_dir)
     results, fitted, best, (n_tr, n_te) = train(df)
 
     print(f"{len(df)} rows ({n_tr} train / {n_te} test), best by CV: {best}\n")
@@ -101,21 +118,28 @@ def main():
         print(f"{name:26s} {r['train']['rmse']:11,.0f} {r['test']['rmse']:10,.0f} "
               f"{r['test']['mae']:9,.0f} {r['test']['r2']:8.3f}")
 
+    temporal = temporal_check(df, results, fitted)
+    print(f"\nForward check: train on years < {temporal['test_year']} "
+          f"({temporal['n_train']} rows), test on {temporal['test_year']} ({temporal['n_test']} rows)")
+    for name, r in temporal["models"].items():
+        print(f"{name:26s} RMSE {r['rmse']:9,.0f}  MAE {r['mae']:8,.0f}  R2 {r['r2']:6.3f}")
+
     # Refit the chosen model on all data for the deployed app.
-    final = make_pipeline(type(fitted[best].named_steps["model"])(
-        **fitted[best].named_steps["model"].get_params()))
-    final.fit(df[FEATURES], df["Salary"])
+    final = clone(fitted[best]).fit(df[FEATURES], df["Salary"])
     payload = {
         "model": final,
         "model_name": best,
         "countries": sorted(df["Country"].unique()),
         "metrics": results[best]["test"],
+        "year": int(df["Year"].max()),   # the app predicts for the latest survey year
+        "years": sorted(int(y) for y in df["Year"].unique()),
     }
-    with open(args.out, "wb") as f:
+    with gzip.open(args.out, "wb", compresslevel=9) as f:
         pickle.dump(payload, f)
     with open(args.metrics, "w") as f:
         json.dump({"n_rows": len(df), "n_train": n_tr, "n_test": n_te,
-                   "selected": best, "models": results}, f, indent=2)
+                   "selected": best, "years": sorted(int(y) for y in df["Year"].unique()),
+                   "models": results, "forward_check": temporal}, f, indent=2)
     print(f"\nSaved {args.out} and {args.metrics}")
 
 
