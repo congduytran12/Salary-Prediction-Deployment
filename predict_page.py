@@ -1,59 +1,49 @@
-import streamlit as st
+import os
 import pickle
-import numpy as np
+
+import pandas as pd
+import streamlit as st
+
+from salary_data import EDUCATION_LEVELS
+
+MODEL_PATH = "saved_steps.pkl"
 
 
-def load_model():
-    with open('saved_steps.pkl', 'rb') as file:
-        data = pickle.load(file)
-    return data
+@st.cache_resource
+def load_model(path=MODEL_PATH):
+    with open(path, "rb") as file:
+        return pickle.load(file)
 
-data = load_model()
 
-regressor = data["model"]
-le_country = data["le_country"]
-le_education = data["le_education"]
+def predict_salary(model, country, education, years):
+    X = pd.DataFrame([{"Country": country, "EdLevel": education, "YearsCodePro": float(years)}])
+    return float(model.predict(X)[0])
+
 
 def show_predict_page():
     st.title("Software Developer Salary Prediction")
 
-    st.write("""### We need some information to predict the salary""")
+    if not os.path.exists(MODEL_PATH):
+        st.error(
+            f"`{MODEL_PATH}` not found. Download the Stack Overflow 2023 survey data into "
+            "`data_2023/` and run `python train_model.py` first (see README)."
+        )
+        return
 
-    countries = (
-        "United States of America",
-        "India",
-        "United Kingdom",
-        "Germany",
-        "Canada",
-        "Brazil",
-        "France",
-        "Spain",
-        "Australia",
-        "Netherlands",
-        "Poland",
-        "Italy",
-        "Russian Federation",
-        "Sweden",
-    )
+    data = load_model()
+    st.write("### We need some information to predict the salary")
 
-    education = (
-        "Less than a Bachelors",
-        "Bachelor’s degree",
-        "Master’s degree",
-        "Post grad",
-    )
+    country = st.selectbox("Country", data["countries"])
+    education = st.selectbox("Education Level", EDUCATION_LEVELS)
+    experience = st.slider("Years of Experience", 0, 50, 3)
 
-    country = st.selectbox("Country", countries)
-    education = st.selectbox("Education Level", education)
-
-    expericence = st.slider("Years of Experience", 0, 50, 3)
-
-    ok = st.button("Calculate Salary")
-    if ok:
-        X = np.array([[country, education, expericence ]])
-        X[:, 0] = le_country.transform(X[:,0])
-        X[:, 1] = le_education.transform(X[:,1])
-        X = X.astype(float)
-
-        salary = regressor.predict(X)
-        st.subheader(f"The estimated salary is ${salary[0]:.2f}")
+    if st.button("Calculate Salary"):
+        salary = predict_salary(data["model"], country, education, experience)
+        st.subheader(f"The estimated salary is ${salary:,.0f} per year")
+        m = data.get("metrics")
+        if m:
+            st.caption(
+                f"Model: {data.get('model_name', 'n/a')}. Typical error on unseen data: "
+                f"about ±${m['rmse']:,.0f} (RMSE), ${m['mae']:,.0f} (MAE). "
+                "Based on the Stack Overflow 2023 survey; treat it as a rough estimate."
+            )

@@ -18,6 +18,22 @@ Build a Machine Learning web application from scratch in Python with Streamlit. 
 ## Mean Salary Based On Experience
 ![plot](./images/explore3.png)
 
+## Data
+Download the 2023 survey results from https://survey.stackoverflow.co/ (ODbL licence; "Data & files" links to the GitHub archive) and put `survey_results_public.csv` in `data_2023/`. The data is not stored in this repo.
+
+## Train and evaluate
+    python train_model.py
+
+Splits the data 80/20, picks hyper-parameters by 5-fold CV on the training part, and reports RMSE / MAE / R² on the **held-out test set** next to a mean-salary baseline. It writes `saved_steps.pkl` (used by the app) and `metrics.json`. Models: Linear Regression, Decision Tree and Random Forest (GridSearchCV), with one-hot encoded country and education.
+
+Earlier versions of this project reported errors computed on the training data; those numbers were over-optimistic and have been replaced by the test-set results above.
+
+## Tests
+    pip install pytest
+    python -m pytest -q
+
+Tests use a small synthetic survey in the real column format, so they run without the download.
+
 ## Create a virtual environment:
     python -m venv .venv
 
