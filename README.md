@@ -26,7 +26,7 @@ Download the 2023 survey results from https://survey.stackoverflow.co/ (ODbL lic
 
 Splits the data 80/20, picks hyper-parameters by 5-fold CV on the training part, and reports RMSE / MAE / R² on the **held-out test set** next to a mean-salary baseline. It writes `saved_steps.pkl` (used by the app) and `metrics.json`. Models: Linear Regression, Decision Tree and Random Forest (GridSearchCV), with one-hot encoded country and education.
 
-Earlier versions of this project reported errors computed on the training data; those numbers were over-optimistic and have been replaced by the test-set results above.
+Note: earlier versions of this project measured error on the training data, which is over-optimistic (an unpruned tree or forest nearly memorises it). All reported errors now come from the held-out test set.
 
 ## Tests
     pip install pytest
