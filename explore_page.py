@@ -55,6 +55,9 @@ def show_explore_page():
     data = df.groupby("YearsCodePro")["Salary"].mean().sort_index()
     st.line_chart(data)
 
+    st.write("#### Median Salary by Job Type")
+    st.bar_chart(df.groupby("Role")["Salary"].median().sort_values())
+
     if year == "All years":
         st.write("#### Median Salary by Survey Year")
         st.line_chart(df.groupby("Year")["Salary"].median())

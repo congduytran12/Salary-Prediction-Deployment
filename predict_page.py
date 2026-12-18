@@ -5,7 +5,8 @@ import pickle
 import pandas as pd
 import streamlit as st
 
-from salary_data import EDUCATION_LEVELS
+from salary_data import EDUCATION_LEVELS, LANG_COLUMNS, LANGUAGES, ROLES
+import salary_model  # noqa: F401  (the pickled model uses its IntervalTree class)
 
 MODEL_PATH = "saved_steps.pkl.gz"
 
@@ -16,10 +17,23 @@ def load_model(path=MODEL_PATH):
         return pickle.load(file)
 
 
-def predict_salary(model, country, education, years, year):
-    X = pd.DataFrame([{"Year": year, "Country": country, "EdLevel": education,
-                       "YearsCodePro": float(years)}])
-    return float(model.predict(X)[0])
+def make_row(country, education, years, year, role="Full-stack", languages=()):
+    row = {"Year": year, "Country": country, "EdLevel": education, "Role": role,
+           "YearsCodePro": float(years)}
+    row.update({col: int(lang in languages) for lang, col in zip(LANGUAGES, LANG_COLUMNS)})
+    return pd.DataFrame([row])
+
+
+def predict_salary(model, country, education, years, year, role="Full-stack", languages=()):
+    return float(model.predict(make_row(country, education, years, year, role, languages))[0])
+
+
+def predict_range(model, country, education, years, year, role="Full-stack", languages=()):
+    """(estimate, low, high): the tree's estimate and the 10th-90th percentile of similar developers."""
+    X = make_row(country, education, years, year, role, languages)
+    low, high = model.predict_interval(X)
+    estimate = float(model.predict(X)[0])
+    return estimate, min(float(low[0]), estimate), max(float(high[0]), estimate)
 
 
 def show_predict_page():
@@ -37,11 +51,16 @@ def show_predict_page():
 
     country = st.selectbox("Country", data["countries"])
     education = st.selectbox("Education Level", EDUCATION_LEVELS)
+    role = st.selectbox("Job type", ROLES, index=ROLES.index("Full-stack"))
+    languages = st.multiselect("Languages you work with", LANGUAGES, default=["Python"])
     experience = st.slider("Years of Experience", 0, 50, 3)
 
     if st.button("Calculate Salary"):
-        salary = predict_salary(data["model"], country, education, experience, data["year"])
+        salary, low, high = predict_range(data["model"], country, education, experience,
+                                          data["year"], role, languages)
         st.subheader(f"The estimated salary is ${salary:,.0f} per year")
+        st.write(f"Most developers like this earn between **${low:,.0f}** and **${high:,.0f}** "
+                 "(10th to 90th percentile of similar survey answers).")
         m = data.get("metrics")
         if m:
             st.caption(
