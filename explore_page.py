@@ -23,7 +23,7 @@ def show_explore_page():
 
     st.write(
         """
-    ### Stack Overflow Developer Survey 2022-2026
+    ### Stack Overflow Developer Survey 2011-2026
     """
     )
 

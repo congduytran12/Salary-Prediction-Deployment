@@ -1,7 +1,7 @@
-"""Download the Stack Overflow Developer Survey CSVs (2022-2026) into data/.
+"""Download the Stack Overflow Developer Survey CSVs (2011-2026) into data/.
 
 Source: https://github.com/StackExchange/Survey (ODbL licence). The files are stored with
-Git LFS, so they are fetched from media.githubusercontent.com. About 700 MB in total.
+Git LFS, so they are fetched from media.githubusercontent.com. About 1.5 GB in total.
 """
 import os
 import sys

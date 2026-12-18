@@ -49,9 +49,9 @@ def candidates():
         ),
         "Random Forest": (
             RandomForestRegressor(random_state=SEED, n_jobs=-1),
-            # large leaves keep the saved model small (a few MB) at no cost in accuracy
+            # large leaves keep the saved model small (about 3 MB for 270k rows) at little cost in accuracy
             {"model__n_estimators": [100], "model__max_depth": [None, 14],
-             "model__min_samples_leaf": [20, 50, 100]},
+             "model__min_samples_leaf": [150, 250, 400]},
         ),
     }
 
