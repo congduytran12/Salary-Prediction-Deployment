@@ -1,5 +1,7 @@
 # Build A Salary Prediction Web App With Streamlit
 
+[![tests](https://github.com/congduytran12/Salary-Prediction-Deployment/actions/workflows/tests.yml/badge.svg)](https://github.com/congduytran12/Salary-Prediction-Deployment/actions/workflows/tests.yml) [![lint](https://github.com/congduytran12/Salary-Prediction-Deployment/actions/workflows/lint.yml/badge.svg)](https://github.com/congduytran12/Salary-Prediction-Deployment/actions/workflows/lint.yml)
+
 Build a Machine Learning web application from scratch in Python with Streamlit. We use real world data to build a machine learning model. Firstly, we analyze the data and build our model, then we build the web app using streamlit.
 
 ## Stackoverflow Survey Data:
