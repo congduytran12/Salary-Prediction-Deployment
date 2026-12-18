@@ -19,6 +19,10 @@ def test_saved_model_loads_and_predicts():
         data["model"], data["countries"][0], EDUCATION_LEVELS[0], 5, data["year"]
     )
     assert 5_000 < salary < 400_000
+    est, low, high = predict_page.predict_range(
+        data["model"], data["countries"][0], EDUCATION_LEVELS[0], 5, data["year"], "Back-end", ["Python", "Go"]
+    )
+    assert 0 < low <= est <= high < 500_000
 
 
 def test_more_experience_not_cheaper_on_average():

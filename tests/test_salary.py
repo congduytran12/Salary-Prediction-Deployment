@@ -11,6 +11,7 @@ sys.path.insert(0, ROOT)
 
 import salary_data  # noqa: E402
 import train_model  # noqa: E402
+import salary_model  # noqa: E402
 
 COUNTRIES = {"United States": 120_000, "India": 25_000, "Germany": 70_000}
 RANGE_EXP = ["<2", "2/5/2013", "6/10/2013", "11"]
@@ -20,6 +21,33 @@ RANGES = [(0, 20_000), (20_000, 40_000), (40_000, 60_000), (60_000, 80_000), (80
 
 def money(v):
     return f"${v:,.0f}"
+
+
+LANG_POOL = ["Python", "JavaScript", "Java", "C#", "C++", "PHP", "Go", "Rust", "SQL"]
+
+
+def synthetic_role_and_languages(year, s, rng):
+    """Role answer and language answers in the style of that year."""
+    langs = list(rng.choice(LANG_POOL, size=int(rng.integers(0, 5)), replace=False))
+    out = {}
+    if year <= 2014:
+        out[s["role"]] = rng.choice(["Web Application Developer", "Server Programmer", "Embedded Application Developer"])
+    elif year <= 2016:
+        out[s["role"]] = rng.choice(["Full-stack web developer", "Back-end web developer", "Data scientist"])
+    elif year == 2017:
+        out[s["role"]] = rng.choice(["Web developer; Mobile developer", "DevOps specialist", "Other"])
+    else:
+        out[s["role"]] = rng.choice(["Developer, full-stack", "Developer, back-end;Data engineer", "Engineering manager"])
+    kind, key = s["langs"]
+    if kind == "span":  # one answer per column, several columns
+        for i in range(3):
+            out[key if i == 0 else f"Unnamed: {900 + i}"] = langs[i] if i < len(langs) else np.nan
+    elif kind == "flags":
+        for lang in LANG_POOL:
+            out[key + lang] = (key + lang) if lang in langs else np.nan
+    else:
+        out[key] = ";".join(langs) if langs else np.nan
+    return out
 
 
 def synthetic_raw(year, n=900, seed=0):
@@ -65,6 +93,7 @@ def synthetic_raw(year, n=900, seed=0):
             row[s["edu"]] = rng.choice(ed)
             row[s["employment"]] = rng.choice([s["full_time"], "Student"], p=[.9, .1])
             row[s["salary"]] = salary if rng.random() > 0.05 else np.nan
+        row.update(synthetic_role_and_languages(year, s, rng))
         rows.append(row)
     return pd.DataFrame(rows)
 
@@ -76,7 +105,11 @@ def synthetic_survey(years=salary_data.YEARS, cutoff=10):
 @pytest.mark.parametrize("year", salary_data.YEARS)
 def test_each_year_cleans_to_same_schema(year):
     df = salary_data.clean_year(synthetic_raw(year), year)
-    assert list(df.columns) == ["Year", "Country", "EdLevel", "YearsCodePro", "Salary"]
+    assert list(df.columns) == ["Year", "Country", "EdLevel", "YearsCodePro", "Role",
+                                *salary_data.LANG_COLUMNS, "Salary"]
+    assert set(df["Role"]) <= set(salary_data.ROLES) and df["Role"].nunique() >= 2
+    assert set(df[list(salary_data.LANG_COLUMNS)].stack()) <= {0, 1}
+    assert df["Lang_Python"].sum() > 0 and df["Lang_Python"].mean() < 0.9
     assert (df["Year"] == year).all() and len(df) > 250
     assert df["Salary"].between(10_000, 250_000).all()
     allowed = set(salary_data.EDUCATION_LEVELS) | {salary_data.NOT_REPORTED}
@@ -137,28 +170,70 @@ def test_load_survey_reads_files_per_year(tmp_path):
 
 def test_training_uses_held_out_test_and_beats_baseline():
     df = synthetic_survey()
-    results, fitted, best, (n_tr, n_te) = train_model.train(df, cv=3)
+    results, fitted, best, (n_tr, n_te), interval = train_model.train(df, cv=3)
     assert n_tr + n_te == len(df) and n_te == pytest.approx(0.2 * len(df), abs=2)
     base = results["Baseline (mean salary)"]["test"]["rmse"]
     assert results["Random Forest"]["test"]["rmse"] < base
     assert results["Linear Regression"]["test"]["rmse"] < base
     assert best in {"Decision Tree", "Random Forest", "Linear Regression"}
+    assert 0.5 < interval["coverage"] <= 1 and interval["mean_width"] > 0
 
 
 def test_forward_check_tests_on_latest_year_only():
     df = synthetic_survey()
-    results, fitted, _, _ = train_model.train(df, cv=3)
+    results, fitted, _, _, _ = train_model.train(df, cv=3)
     fwd = train_model.temporal_check(df, results, fitted)
     assert fwd["test_year"] == 2026
     assert fwd["n_test"] == (df["Year"] == 2026).sum()
     assert fwd["n_train"] + fwd["n_test"] == len(df)
     assert fwd["models"]["Random Forest"]["rmse"] < fwd["models"]["Baseline (mean salary)"]["rmse"]
+    assert 0 < fwd["interval"]["coverage"] <= 1
 
 
 def test_pipeline_predicts_for_all_ui_inputs():
     df = synthetic_survey()
-    _, fitted, best, _ = train_model.train(df, cv=3)
-    from predict_page import predict_salary
+    _, fitted, _, _, _ = train_model.train(df, cv=3)
+    tree = salary_model.IntervalTree(fitted["Decision Tree"]).fit_intervals(df[train_model.FEATURES], df["Salary"])
+    from predict_page import predict_range, predict_salary
     for edu in salary_data.EDUCATION_LEVELS:
-        v = predict_salary(fitted[best], "India", edu, 3, 2026)
+        v = predict_salary(tree, "India", edu, 3, 2026)
         assert 0 < v < 400_000
+        est, low, high = predict_range(tree, "India", edu, 3, 2026, "Data & ML", ["Python", "SQL"])
+        assert 0 < low <= est <= high < 500_000
+
+
+def test_role_buckets():
+    r = salary_data.clean_role
+    assert r("Web Application Developer") == "Full-stack" and r("Server Programmer") == "Back-end"
+    assert r("Manager of Developers or Team Leader") == "Management" and r("IT Staff / System Administrator") == "DevOps / Admin"
+    assert r("Developer, back-end;Developer, front-end") == "Full-stack"
+    assert r("Developer, mobile;Developer, back-end") == "Mobile"
+    assert r("Data scientist;Student") == "Data & ML" and r("Mobile developer - iOS") == "Mobile"
+    assert r("Developer, desktop or enterprise applications") == "Desktop / Embedded"
+    assert r("Architect, software or solutions") == "Architect" and r("Other (please specify):") == "Other"
+    assert r(float("nan")) == "Other"
+
+
+def test_language_flags_for_each_answer_style():
+    f = salary_data.language_flags
+    got = f(pd.DataFrame({"l": ["Python;C++;Rust", "JavaScript;TypeScript", None]}), ("split", "l"))
+    assert got["Lang_Python"].tolist() == [1, 0, 0] and got["Lang_Cpp"].tolist() == [1, 0, 0]
+    assert got["Lang_TypeScript"].tolist() == [0, 1, 0] and got.sum().sum() == 4
+    flags = pd.DataFrame({"Tech: C#": ["Tech: C#", None], "Tech: Go": [None, "Tech: Go"]})
+    assert f(flags, ("flags", "Tech: ")).loc[:, ["Lang_CSharp", "Lang_Go"]].values.tolist() == [[1, 0], [0, 1]]
+    span = pd.DataFrame({"Languages?": ["Java", None], "Unnamed: 5": ["php", "Python"], "Other": ["Go", "Go"]})
+    assert f(span, ("span", "Languages?"))[["Lang_Java", "Lang_PHP", "Lang_Python", "Lang_Go"]].values.tolist() == [
+        [1, 1, 0, 0], [0, 0, 1, 0]]  # the column after the span ("Other") is not part of the question
+
+
+def test_interval_tree_ranges_come_from_the_leaf():
+    df = synthetic_survey()
+    _, fitted, _, _, _ = train_model.train(df, cv=3)
+    X, y = df[train_model.FEATURES], df["Salary"]
+    tree = salary_model.IntervalTree(fitted["Decision Tree"]).fit_intervals(X, y)
+    low, high = tree.predict_interval(X)
+    assert (low <= high).all() and np.isfinite(low).all()
+    inside = ((y >= low) & (y <= high)).mean()
+    assert 0.6 < inside < 0.95  # an 80% range, a bit optimistic on the rows it was built from
+    pred = tree.predict(X)
+    assert (low <= pred + 1e-6).mean() > 0.9 and (pred <= high + 1e-6).mean() > 0.9
