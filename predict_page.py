@@ -6,7 +6,7 @@ import pandas as pd
 import streamlit as st
 
 from salary_data import EDUCATION_LEVELS, LANG_COLUMNS, LANGUAGES, ROLES
-import salary_model  # noqa: F401  (the pickled model uses its IntervalTree class)
+import salary_model  # noqa: F401  (the pickled model uses its IntervalTree and BoostedModel classes)
 from salary_explain import explain
 
 MODEL_PATH = "saved_steps.pkl.gz"
@@ -30,7 +30,7 @@ def predict_salary(model, country, education, years, year, role="Full-stack", la
 
 
 def predict_range(model, country, education, years, year, role="Full-stack", languages=()):
-    """(estimate, low, high): the tree's estimate and the 10th-90th percentile of similar developers."""
+    """(estimate, low, high): the model's estimate and the 10th-90th percentile of similar developers."""
     X = make_row(country, education, years, year, role, languages)
     low, high = model.predict_interval(X)
     estimate = float(model.predict(X)[0])
@@ -52,8 +52,8 @@ def show_explanation(model, country, education, experience, year, role, language
     base, rows = explain(model, make_row(country, education, experience, year, role, languages))
     with st.expander("Why this estimate?"):
         st.write(
-            f"The model starts from the average salary of all survey answers (**${base:,.0f}**). Each answer below then "
-            "moves the estimate up or down. Answers that the model did not need for this estimate are not listed."
+            f"The model starts from the typical estimate for a survey answer (**${base:,.0f}**). Each answer below then "
+            "moves the estimate up or down. Answers that change nothing are not listed."
         )
         if rows:
             table = pd.DataFrame({"Change (USD per year)": [round(change) for _, change in rows]},

@@ -8,8 +8,14 @@ other side, and that change belongs to the feature the split tests. Added up, th
 
 No extra library and no approximation. Features that no split on the path tests change nothing.
 Kept apart from the Streamlit page so it can be tested without it.
+
+The gradient boosting model has no such path, so its estimate is taken apart with Shapley values, sampled: an answer
+is moved from a typical survey answer to the asked one in random orders, and what each step changes is credited to
+that answer. Every order adds up exactly, so base + changes still equals the estimate; only the split between the
+answers is an average over orders (explain_boosted).
 """
 import numpy as np
+import pandas as pd
 
 from salary_data import LANG_COLUMNS, LANGUAGES
 
@@ -33,6 +39,40 @@ def label(column, value):
 
 
 def explain(model, X):
+    """Dispatch on the model: the decision tree is taken apart exactly, the boosted model with sampled Shapley values."""
+    if hasattr(model, "background"):
+        return explain_boosted(model, X)
+    return explain_tree(model, X)
+
+
+def explain_boosted(model, X, orders=24, seed=0):
+    """(base, rows) for a BoostedModel. base: the mean estimate over the model's background rows. Each of `orders`
+    random orders (and its reverse) moves every answer from the background row to the asked one in turn."""
+    columns = list(model.background.columns)
+    n = len(columns)
+    rng = np.random.default_rng(seed)
+    perms = [rng.permutation(n) for _ in range(orders)]
+    perms += [p[::-1] for p in perms]
+    ranks = np.array([np.argsort(p) for p in perms])                       # position of every column in each order
+    step = np.arange(n + 1)[None, :, None]
+    moved = ranks[:, None, :] < step                                       # (orders, steps, columns): already the asked value
+    background = model.background.to_numpy(dtype=object)
+    asked = X[columns].iloc[0].to_numpy(dtype=object)
+    values = np.where(moved[:, :, None, :], asked[None, None, None, :], background[None, None, :, :])
+    frame = pd.DataFrame(values.reshape(-1, n), columns=columns).astype(model.background.dtypes.to_dict())
+    predictions = np.asarray(model.predict(frame)).reshape(len(perms), n + 1, len(background))
+    deltas = np.diff(predictions, axis=1).mean(axis=2)                     # (orders, n): the change of each step
+    totals = np.zeros(n)
+    for perm, delta in zip(perms, deltas):
+        totals[perm] += delta
+    totals /= len(perms)
+    row = X.iloc[0]
+    rows = [(label(c, row[c]), float(t)) for c, t in zip(columns, totals) if abs(t) >= 0.5]
+    rows.sort(key=lambda r: -abs(r[1]))
+    return float(predictions[:, 0, :].mean()), rows
+
+
+def explain_tree(model, X):
     """(base, rows). base: the mean salary of all training rows. rows: [(label, change in USD)] for the one row in X,
     the biggest change first; base + the sum of the changes equals model.predict(X)."""
     prep = model.pipeline.named_steps["prep"]

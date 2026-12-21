@@ -2,11 +2,11 @@
   "n_rows": 274338,
   "n_train": 219470,
   "n_test": 54868,
-  "selected": "Decision Tree",
-  "deployed": "Decision Tree",
+  "selected": "Gradient Boosting",
+  "deployed": "Gradient Boosting",
   "interval": {
-    "coverage": 0.7876904570970329,
-    "mean_width": 62151.62343024455
+    "coverage": 0.7846285630968871,
+    "mean_width": 61775.43501445009
   },
   "features": [
     "Year",
@@ -104,6 +104,22 @@
         "model__min_samples_leaf": 150,
         "model__n_estimators": 100
       }
+    },
+    "Gradient Boosting": {
+      "train": {
+        "rmse": 28802.369573179138,
+        "mae": 19785.94673922214,
+        "r2": 0.6562472487132412
+      },
+      "test": {
+        "rmse": 29562.921481473626,
+        "mae": 20334.73235576922,
+        "r2": 0.6386627268870644
+      },
+      "cv_rmse": 29667.05045985179,
+      "best_params": {
+        "max_iter": 351
+      }
     }
   },
   "forward_check": {
@@ -130,11 +146,16 @@
         "rmse": 36024.0568196755,
         "mae": 26550.581247636055,
         "r2": 0.5504417732639444
+      },
+      "Gradient Boosting": {
+        "rmse": 34534.48984332124,
+        "mae": 25279.359512190676,
+        "r2": 0.5868509093231272
       }
     },
     "interval": {
-      "coverage": 0.7722184911573763,
-      "mean_width": 77526.85493641328
+      "coverage": 0.7891202149093351,
+      "mean_width": 77459.65807337653
     }
   }
 }
