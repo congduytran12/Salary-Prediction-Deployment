@@ -7,6 +7,7 @@ import streamlit as st
 
 from salary_data import EDUCATION_LEVELS, LANG_COLUMNS, LANGUAGES, ROLES
 import salary_model  # noqa: F401  (the pickled model uses its IntervalTree class)
+from salary_explain import explain
 
 MODEL_PATH = "saved_steps.pkl.gz"
 
@@ -34,6 +35,34 @@ def predict_range(model, country, education, years, year, role="Full-stack", lan
     low, high = model.predict_interval(X)
     estimate = float(model.predict(X)[0])
     return estimate, min(float(low[0]), estimate), max(float(high[0]), estimate)
+
+
+EXPERIENCE_CURVE = range(0, 31)
+
+
+def experience_curve(model, country, education, year, role="Full-stack", languages=()):
+    """The estimate for 0 to 30 years of experience, everything else as given (one pandas Series)."""
+    rows = pd.concat([make_row(country, education, y, year, role, languages) for y in EXPERIENCE_CURVE],
+                     ignore_index=True)
+    return pd.Series(model.predict(rows), index=list(EXPERIENCE_CURVE), name="Estimated salary (USD per year)")
+
+
+def show_explanation(model, country, education, experience, year, role, languages):
+    """The 'why' behind one estimate: what moved it from the average, and how it changes with experience."""
+    base, rows = explain(model, make_row(country, education, experience, year, role, languages))
+    with st.expander("Why this estimate?"):
+        st.write(
+            f"The model starts from the average salary of all survey answers (**${base:,.0f}**). Each answer below then "
+            "moves the estimate up or down. Answers that the model did not need for this estimate are not listed."
+        )
+        if rows:
+            table = pd.DataFrame({"Change (USD per year)": [round(change) for _, change in rows]},
+                                 index=[name for name, _ in rows])
+            st.bar_chart(table, horizontal=True)
+            st.dataframe(table, use_container_width=True)
+        st.write("**How the estimate changes with experience** (the other answers stay as chosen):")
+        curve = experience_curve(model, country, education, year, role, languages)
+        st.line_chart(curve, x_label="Years of professional experience", y_label="USD per year")
 
 
 def show_predict_page():
@@ -64,6 +93,7 @@ def show_predict_page():
         st.metric("Estimated salary per year", f"${salary:,.0f}")
         st.write(f"Most developers like this earn between **${low:,.0f}** and **${high:,.0f}** "
                  "(10th to 90th percentile of similar survey answers).")
+        show_explanation(data["model"], country, education, experience, data["year"], role, languages)
         m = data.get("metrics")
         if m:
             if m["rmse"] >= 0.8 * salary:

@@ -66,13 +66,16 @@ The selected Decision Tree (lowest cross-validated error of the three; the fores
 ### Prediction range
 A single number hides how much salaries of similar developers differ. The deployed tree (`salary_model.IntervalTree`) keeps the 10th and 90th percentile of the training salaries in every leaf, and the app shows them next to the estimate. Checked on data it did not see, the real salary falls inside the range 78.8% of the time on the test set (nominal 80%, mean width $62,152) and 77.2% for 2026 when trained on earlier years (mean width $77,527). The range is wide because salaries inside one leaf really differ a lot; it is a guide, not a guarantee.
 
+### Why this estimate?
+After "Calculate salary" the expander "Why this estimate?" takes the estimate apart. The deployed model is a decision tree, so this is exact (`salary_explain.py`, no extra library): going from the root to the leaf, every split moves the expected salary from the mean of the training rows on one side to the mean on the other side, and that change is credited to the answer the split tests (country, education, job type, years of experience, survey year, or one language). The average salary of all training rows plus the changes equals the estimate to the dollar (`tests/test_explain.py` checks it on three profiles). Answers that no split on the path tests are not listed. The chart below it shows the estimate for 0 to 30 years of experience with the other answers unchanged. The changes describe this one tree and this one path; they are not a causal effect (more experience does not by itself cause a country's pay level).
+
 Note: earlier versions of this project measured error on the training data, which is over-optimistic (an unpruned tree or forest nearly memorises it). All errors above come from data the models did not see.
 
 ## Tests
     pip install pytest
     python -m pytest -q
 
-Tests use small synthetic surveys in each year's real column layout, so they run without the download.
+The explanation tests use the committed `saved_steps.pkl.gz`. The data tests use small synthetic surveys in each year's real column layout, so they run without the download.
 
 ## Create a virtual environment:
     python -m venv .venv
