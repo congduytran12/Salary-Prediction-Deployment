@@ -175,7 +175,8 @@ def test_training_uses_held_out_test_and_beats_baseline():
     base = results["Baseline (mean salary)"]["test"]["rmse"]
     assert results["Random Forest"]["test"]["rmse"] < base
     assert results["Linear Regression"]["test"]["rmse"] < base
-    assert best in {"Decision Tree", "Random Forest", "Linear Regression"}
+    assert results["Gradient Boosting"]["test"]["rmse"] < base
+    assert best in {"Decision Tree", "Gradient Boosting"}  # only these two give a salary range
     assert 0.5 < interval["coverage"] <= 1 and interval["mean_width"] > 0
 
 
@@ -237,3 +238,24 @@ def test_interval_tree_ranges_come_from_the_leaf():
     assert 0.6 < inside < 0.95  # an 80% range, a bit optimistic on the rows it was built from
     pred = tree.predict(X)
     assert (low <= pred + 1e-6).mean() > 0.9 and (pred <= high + 1e-6).mean() > 0.9
+
+
+def test_boosted_model_gives_ordered_ranges_around_its_estimate():
+    df = synthetic_survey()
+    X, y = df[train_model.FEATURES], df["Salary"]
+    model = salary_model.BoostedModel(salary_model.boosting_pipeline().fit(X, y)).fit_intervals(X, y)
+    low, high = model.predict_interval(X)
+    assert (low <= high).all() and np.isfinite(low).all()
+    assert 0.5 < ((y >= low) & (y <= high)).mean() <= 1
+    assert len(model.background) == min(salary_model.BACKGROUND_ROWS, len(X))
+    from predict_page import predict_range
+    est, lo, hi = predict_range(model, "India", salary_data.EDUCATION_LEVELS[0], 3, 2026, "Data & ML", ["Python"])
+    assert 0 < lo <= est <= hi
+
+
+def test_the_deployed_model_follows_the_lower_cv_error_and_forward_check_uses_it():
+    df = synthetic_survey()
+    results, fitted, best, _, _ = train_model.train(df, cv=3)
+    assert best == min(train_model.DEPLOYABLE, key=lambda k: results[k]["cv_rmse"])
+    fwd = train_model.temporal_check(df, results, fitted, best)
+    assert fwd["models"]["Gradient Boosting"]["rmse"] > 0 and 0 < fwd["interval"]["coverage"] <= 1
