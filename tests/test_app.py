@@ -38,6 +38,17 @@ def test_app_runs_both_pages():
 
     at = AppTest.from_file(str(Path(__file__).resolve().parent.parent / "app.py"), default_timeout=60).run()
     assert not at.exception
-    at.sidebar.selectbox[0].select("Explore")
+    at.radio[0].set_value("Explore")
     at.run()
     assert not at.exception
+
+
+def test_predict_page_shows_metric_and_range():
+    from streamlit.testing.v1 import AppTest
+
+    at = AppTest.from_file(str(Path(__file__).resolve().parent.parent / "app.py"), default_timeout=60).run()
+    assert at.selectbox[0].value == "United States of America"  # a common default, not the first in the alphabet
+    at.button[0].click().run()
+    assert not at.exception
+    assert at.metric[0].label == "Estimated salary per year"
+    assert at.metric[0].value.startswith("$")
