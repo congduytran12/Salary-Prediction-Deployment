@@ -47,22 +47,30 @@ def show_predict_page():
         return
 
     data = load_model()
-    st.write("### We need some information to predict the salary")
+    st.write("### Describe the developer")
 
-    country = st.selectbox("Country", data["countries"])
-    education = st.selectbox("Education Level", EDUCATION_LEVELS)
-    role = st.selectbox("Job type", ROLES, index=ROLES.index("Full-stack"))
+    countries = data["countries"]
+    default_country = countries.index("United States of America") if "United States of America" in countries else 0
+    left, right = st.columns(2)
+    country = left.selectbox("Country", countries, index=default_country)
+    education = right.selectbox("Education Level", EDUCATION_LEVELS)
+    role = left.selectbox("Job type", ROLES, index=ROLES.index("Full-stack"))
+    experience = right.slider("Years of professional experience", 0, 50, 3)
     languages = st.multiselect("Languages you work with", LANGUAGES, default=["Python"])
-    experience = st.slider("Years of Experience", 0, 50, 3)
 
-    if st.button("Calculate Salary"):
+    if st.button("Calculate salary", type="primary"):
         salary, low, high = predict_range(data["model"], country, education, experience,
                                           data["year"], role, languages)
-        st.subheader(f"The estimated salary is ${salary:,.0f} per year")
+        st.metric("Estimated salary per year", f"${salary:,.0f}")
         st.write(f"Most developers like this earn between **${low:,.0f}** and **${high:,.0f}** "
                  "(10th to 90th percentile of similar survey answers).")
         m = data.get("metrics")
         if m:
+            if m["rmse"] >= 0.8 * salary:
+                st.warning(
+                    f"The model's typical error (±${m['rmse']:,.0f}) is about as large as this estimate, "
+                    "so use the range above rather than the single number."
+                )
             st.caption(
                 f"Model: {data.get('model_name', 'n/a')}. Typical error on unseen data: "
                 f"about ±${m['rmse']:,.0f} (RMSE), ${m['mae']:,.0f} (MAE). "
