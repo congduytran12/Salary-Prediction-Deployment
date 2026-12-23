@@ -31,7 +31,8 @@ jobs:
             echo "The tables are already up to date." >> "$GITHUB_STEP_SUMMARY"
             exit 0
           fi
-          branch="explore-data-$GITHUB_RUN_ID"
+          # a re-run of the workflow keeps GITHUB_RUN_ID; the attempt number keeps its branch name from clashing
+          branch="explore-data-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git checkout -b "$branch"
