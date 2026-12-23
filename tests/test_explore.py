@@ -86,6 +86,37 @@ def test_missing_tables_read_as_none_and_wrong_columns_are_refused(tmp_path):
         explore_data.read_tables(tmp_path)
 
 
+def test_a_write_that_fails_halfway_leaves_the_previous_tables_in_place(tmp_path, monkeypatch):
+    old = explore_data.aggregate(synthetic_survey(years=[2020, 2021], cutoff=10))
+    new = explore_data.aggregate(synthetic_survey(years=[2020, 2021, 2022], cutoff=10))
+    explore_data.write_tables(old, tmp_path)
+
+    to_csv, calls = pd.DataFrame.to_csv, []
+
+    def disk_full_on_the_third_table(self, *args, **kwargs):
+        calls.append(1)
+        if len(calls) == 3:
+            raise OSError("No space left on device")
+        return to_csv(self, *args, **kwargs)
+
+    monkeypatch.setattr(pd.DataFrame, "to_csv", disk_full_on_the_third_table)
+    with pytest.raises(OSError, match="No space"):
+        explore_data.write_tables(new, tmp_path)
+
+    back = explore_data.read_tables(tmp_path)  # still the old build, all four tables
+    for name in old:
+        pd.testing.assert_frame_equal(back[name], old[name], check_dtype=False)
+    assert sorted(os.listdir(tmp_path)) == sorted(f"{name}.csv" for name in old)  # no half-written files left over
+
+
+def test_tables_from_different_builds_are_refused(tmp_path):
+    explore_data.write_tables(explore_data.aggregate(synthetic_survey(years=[2020, 2021], cutoff=10)), tmp_path)
+    newer = explore_data.aggregate(synthetic_survey(years=[2020, 2021, 2022], cutoff=10))
+    newer["country"].to_csv(tmp_path / "country.csv", index=False)  # only one of the four files was rebuilt
+    with pytest.raises(ValueError, match="country.csv.*different builds"):
+        explore_data.read_tables(tmp_path)
+
+
 def test_build_script_writes_the_tables_from_survey_files(tmp_path):
     data_dir, table_dir = tmp_path / "data", tmp_path / "tables"
     data_dir.mkdir()
@@ -94,6 +125,18 @@ def test_build_script_writes_the_tables_from_survey_files(tmp_path):
     build_explore_data.main(data_dir, table_dir, country_cutoff=10)
     tables = explore_data.read_tables(table_dir)
     assert tables["year"]["Year"].tolist() == [2012, 2019, 2026]
+
+    # every table holds the counts and medians of the survey as the script loads it
+    expected = explore_data.aggregate(salary_data.load_survey(data_dir, country_cutoff=10))
+    for name, table in expected.items():
+        pd.testing.assert_frame_equal(tables[name], table, check_dtype=False)
+    # and for two years, the numbers of the cleaned respondents, worked out without the files or the script
+    # (2012 is left out: its real file has a line that read_year skips, so the synthetic file loses its first row)
+    per_year = tables["year"].set_index("Year")
+    for y in (2019, 2026):
+        cleaned = salary_data.clean_year(synthetic_raw(y), y)
+        assert per_year.loc[y, "Respondents"] == len(cleaned)
+        assert per_year.loc[y, "MedianSalary"] == round(cleaned["Salary"].median())
 
 
 def test_build_script_refuses_to_write_empty_tables(tmp_path):
@@ -175,6 +218,15 @@ def charts(at):
     return at.get("vega_lite_chart") or at.get("arrow_vega_lite_chart")
 
 
+def chart_data(chart):
+    """The rows a chart was given: Streamlit sends them to the browser as an Arrow table next to the chart spec."""
+    import pyarrow as pa  # installed with Streamlit
+
+    proto = chart.proto
+    blob = proto.datasets[0].data.data if proto.datasets else proto.data.data  # older versions: one `data` table
+    return pa.ipc.open_stream(blob).read_all().to_pandas()
+
+
 def test_page_without_data_explains_how_to_build_it(tmp_path, monkeypatch):
     at = run_explore(tmp_path, monkeypatch)
     assert not at.exception
@@ -183,15 +235,41 @@ def test_page_without_data_explains_how_to_build_it(tmp_path, monkeypatch):
 
 
 def test_page_charts_the_tables_and_follows_the_year_filter(tmp_path, monkeypatch):
-    at = run_explore(tmp_path, monkeypatch, explore_data.aggregate(synthetic_survey(cutoff=10)))
+    df = synthetic_survey(cutoff=10)
+    at = run_explore(tmp_path, monkeypatch, explore_data.aggregate(df))
     assert not at.exception and not at.error
     assert len(charts(at)) == 5  # countries (share), countries (median), experience, job type, survey year
     assert not at.get("imgs") and not at.get("pyplot")  # no more matplotlib pie
     assert at.selectbox[0].options[0] == "All years"
 
+    def per_country(frame):  # the chart labels use the short country names
+        return frame.groupby("Country").size().rename(index=explore_page.SHORT_NAMES).to_dict()
+
+    in_2019 = df[df["Year"] == 2019]
+    assert per_country(in_2019) != per_country(df)  # the year filter has something to change
+    assert chart_data(charts(at)[0]).set_index("Country")["Respondents"].to_dict() == per_country(df)
+
     at.selectbox[0].set_value(2019).run()
     assert not at.exception
     assert len(charts(at)) == 4  # the survey-year trend only makes sense across all years
+    share, median = (chart_data(chart).set_index("Country") for chart in charts(at)[:2])
+    assert share["Respondents"].to_dict() == per_country(in_2019)
+    medians = in_2019.groupby("Country")["Salary"].median().rename(index=explore_page.SHORT_NAMES)
+    assert median["MedianSalary"].to_dict() == {country: round(value) for country, value in medians.items()}
+    for chart in charts(at)[2:]:  # experience bands and job types: the same respondents of that one year
+        assert chart_data(chart)["Respondents"].sum() == len(in_2019)
+
+
+def test_page_reads_the_tables_again_after_they_were_rebuilt(tmp_path, monkeypatch):
+    table_dir = tmp_path / explore_data.TABLE_DIR
+    at = run_explore(tmp_path, monkeypatch, explore_data.aggregate(synthetic_survey(years=[2020, 2021], cutoff=10)))
+    assert at.selectbox[0].options == ["All years", "2020", "2021"]
+
+    rebuilt = explore_data.aggregate(synthetic_survey(years=[2020, 2021, 2022], cutoff=10))
+    explore_data.write_tables(rebuilt, table_dir)  # the app keeps running while a new build lands
+    at.run()
+    assert not at.exception
+    assert at.selectbox[0].options == ["All years", "2020", "2021", "2022"]
 
 
 def test_page_falls_back_to_survey_files_when_there_are_no_tables(tmp_path, monkeypatch):
