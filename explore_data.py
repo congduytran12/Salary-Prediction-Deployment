@@ -60,13 +60,24 @@ def aggregate(df):
 
 
 def write_tables(tables, table_dir=TABLE_DIR):
+    """Write all four tables to table_dir, or none of them.
+
+    Each table goes to a temporary file first and the files are moved into place only when all four were written,
+    so a write that fails halfway (disk full, job cancelled) leaves the previous tables as they were.
+    """
     os.makedirs(table_dir, exist_ok=True)
-    paths = []
-    for name in GROUP_COLUMNS:
-        path = table_path(name, table_dir)
-        tables[name].to_csv(path, index=False)
-        paths.append(path)
-    return paths
+    final = {name: table_path(name, table_dir) for name in GROUP_COLUMNS}
+    temporary = {name: path + ".tmp" for name, path in final.items()}
+    try:
+        for name, path in temporary.items():
+            tables[name].to_csv(path, index=False)
+        for name, path in temporary.items():
+            os.replace(path, final[name])
+    finally:
+        for path in temporary.values():  # only what a failure left behind
+            if os.path.exists(path):
+                os.remove(path)
+    return list(final.values())
 
 
 def read_tables(table_dir=TABLE_DIR):
@@ -81,4 +92,20 @@ def read_tables(table_dir=TABLE_DIR):
             raise ValueError(f"{path} has columns {list(table.columns)}, expected {COLUMNS[name]}. "
                              "Run `python build_explore_data.py` again.")
         tables[name] = table
+    check_same_build(tables)
     return tables
+
+
+def check_same_build(tables):
+    """Raise ValueError unless the four tables add up to the same survey, as they do when one build wrote them all.
+
+    A folder in which only some files were rebuilt (or copied) would chart numbers that do not belong together.
+    """
+    per_year = tables["year"].set_index("Year")["Respondents"].to_dict()
+    for name in ("country", "experience", "role"):
+        table = tables[name]
+        pooled = table.loc[table["Scope"] == ALL_YEARS, "Respondents"].sum()
+        by_year = table[table["Scope"] != ALL_YEARS].groupby("Scope")["Respondents"].sum()
+        if pooled != sum(per_year.values()) or by_year.rename(index=int).to_dict() != per_year:
+            raise ValueError(f"{name}.csv does not add up to year.csv: the tables are from different builds. "
+                             "Run `python build_explore_data.py` again.")

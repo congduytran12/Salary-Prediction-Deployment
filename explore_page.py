@@ -30,9 +30,25 @@ SALARY_TOOLTIPS = [
 ]
 
 
+def folder_signature(folder):
+    """Name, size and modified time of every file in a folder: it changes whenever a table or survey file is rebuilt."""
+    stamps = []
+    for name in sorted(os.listdir(folder)) if os.path.isdir(folder) else []:
+        try:
+            stat = os.stat(os.path.join(folder, name))
+        except FileNotFoundError:  # a temporary file that was removed while we looked
+            continue
+        stamps.append((name, stat.st_size, stat.st_mtime_ns))
+    return tuple(stamps)
+
+
 @st.cache_data
-def load_tables(table_dir, data_dir):
-    """The precomputed tables; without them, aggregate local survey files; otherwise None."""
+def load_tables(table_dir, data_dir, signature):
+    """The precomputed tables; without them, aggregate local survey files; otherwise None.
+
+    `signature` is not used in the body: being an argument, it is part of the cache key, so tables that were rebuilt
+    while the app is running are read again instead of served from the cache (a key of the two paths alone never changes).
+    """
     tables = read_tables(table_dir)
     if tables is None and available_years(data_dir):
         tables = aggregate(load_survey(data_dir))
@@ -106,7 +122,8 @@ def show_chart(rows, make_chart, *args, **kwargs):
 def show_explore_page():
     st.title("Explore Software Engineer Salaries")
 
-    tables = load_tables(os.path.abspath(TABLE_DIR), os.path.abspath(DATA_DIR))
+    table_dir, data_dir = os.path.abspath(TABLE_DIR), os.path.abspath(DATA_DIR)
+    tables = load_tables(table_dir, data_dir, (folder_signature(table_dir), folder_signature(data_dir)))
     if tables is None:
         st.error(
             f"The data for this page has not been built yet (no `{TABLE_DIR}/` folder and no survey files in "
