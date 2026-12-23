@@ -1,0 +1,146 @@
+Scope,Role,Respondents,MedianSalary
+2011,Back-end,123,90000
+2011,Data & ML,17,90000
+2011,Desktop / Embedded,345,70000
+2011,DevOps / Admin,60,70000
+2011,Full-stack,689,70000
+2011,Management,195,110000
+2011,Other,146,70000
+2012,Back-end,224,70000
+2012,Data & ML,19,70000
+2012,Desktop / Embedded,533,70000
+2012,DevOps / Admin,71,50000
+2012,Full-stack,1219,50000
+2012,Management,281,90000
+2012,Other,285,70000
+2013,Back-end,246,90000
+2013,Data & ML,38,70000
+2013,Desktop / Embedded,612,70000
+2013,DevOps / Admin,126,70000
+2013,Full-stack,1905,70000
+2013,Management,406,110000
+2013,Mobile,278,70000
+2013,Other,374,70000
+2014,Back-end,187,70000
+2014,Data & ML,44,60000
+2014,Desktop / Embedded,619,70000
+2014,DevOps / Admin,184,50000
+2014,Full-stack,2083,50000
+2014,Management,282,90000
+2014,Mobile,364,30000
+2014,Other,402,70000
+2015,Back-end,380,70000
+2015,Data & ML,690,70000
+2015,Desktop / Embedded,1267,50000
+2015,DevOps / Admin,375,70000
+2015,Full-stack,5321,50000
+2015,Management,292,90000
+2015,Mobile,862,30000
+2015,Other,938,70000
+2016,Back-end,964,75000
+2016,Data & ML,1542,65000
+2016,Desktop / Embedded,2694,55000
+2016,DevOps / Admin,1024,65000
+2016,Full-stack,12185,55000
+2016,Management,1132,95000
+2016,Mobile,1662,55000
+2016,Other,2379,65000
+2017,Data & ML,2706,60000
+2017,Desktop / Embedded,847,58065
+2017,DevOps / Admin,1010,62500
+2017,Full-stack,4111,56818
+2017,Mobile,1273,53763
+2017,Other,387,75269
+2018,Back-end,3311,64417
+2018,Data & ML,6158,61194
+2018,Desktop / Embedded,1035,65500
+2018,DevOps / Admin,2965,69452
+2018,Front-end,1239,60000
+2018,Full-stack,9033,63896
+2018,Management,3555,80772
+2018,Mobile,3348,56298
+2018,Other,480,61200
+2019,Back-end,3831,61596
+2019,Data & ML,7261,62304
+2019,Desktop / Embedded,1429,61071
+2019,DevOps / Admin,3693,68745
+2019,Front-end,1526,58024
+2019,Full-stack,11000,62226
+2019,Management,3569,83972
+2019,Mobile,3466,54960
+2019,Other,1117,58781
+2020,Back-end,2321,59454
+2020,Data & ML,4516,60505
+2020,Desktop / Embedded,867,60505
+2020,DevOps / Admin,2509,67000
+2020,Front-end,821,50000
+2020,Full-stack,6919,60024
+2020,Management,2256,81074
+2020,Mobile,2232,52968
+2020,Other,651,59454
+2021,Back-end,3995,61465
+2021,Data & ML,5219,64859
+2021,Desktop / Embedded,1393,64859
+2021,DevOps / Admin,3162,68912
+2021,Front-end,1401,52968
+2021,Full-stack,9359,62239
+2021,Management,3196,86478
+2021,Mobile,2398,50592
+2021,Other,1207,60000
+2022,Back-end,3367,70000
+2022,Data & ML,3405,72518
+2022,Desktop / Embedded,1118,69318
+2022,DevOps / Admin,2908,79983
+2022,Front-end,1186,56736
+2022,Full-stack,6900,69582
+2022,Management,3096,93508
+2022,Mobile,1484,61307
+2022,Other,934,67240
+2023,Back-end,6588,80690
+2023,Data & ML,1815,82000
+2023,Desktop / Embedded,3014,75878
+2023,DevOps / Admin,1701,90000
+2023,Front-end,2091,69608
+2023,Full-stack,11238,79369
+2023,Management,1695,113734
+2023,Mobile,974,77359
+2023,Other,3284,84000
+2024,Back-end,2964,76702
+2024,Data & ML,832,77645
+2024,Desktop / Embedded,1358,72673
+2024,DevOps / Admin,680,85925
+2024,Front-end,781,65331
+2024,Full-stack,4878,75184
+2024,Management,634,112452
+2024,Mobile,424,68924
+2024,Other,1599,77332
+2025,Architect,1096,104413
+2025,Back-end,2665,84277
+2025,Data & ML,998,85769
+2025,Desktop / Embedded,1530,81685
+2025,DevOps / Admin,870,87775
+2025,Front-end,701,72815
+2025,Full-stack,4970,81210
+2025,Management,868,120000
+2025,Mobile,436,85984
+2025,Other,1486,76912
+2026,Architect,724,104098
+2026,Back-end,1420,89084
+2026,Data & ML,569,89500
+2026,Desktop / Embedded,840,85096
+2026,DevOps / Admin,493,90610
+2026,Front-end,320,76747
+2026,Full-stack,2820,85096
+2026,Management,507,120000
+2026,Mobile,242,91132
+2026,Other,999,80000
+All years,Architect,1820,104413
+All years,Back-end,32586,71850
+All years,Data & ML,35829,65000
+All years,Desktop / Embedded,19501,68237
+All years,DevOps / Admin,21831,71929
+All years,Front-end,10066,61152
+All years,Full-stack,94630,65000
+All years,Management,21964,91660
+All years,Mobile,19443,55075
+All years,Other,16668,70000
