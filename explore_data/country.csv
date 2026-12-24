@@ -1,0 +1,566 @@
+Scope,Country,Respondents,MedianSalary
+2011,Australia,88,90000
+2011,Canada,117,70000
+2011,France,49,50000
+2011,Germany,65,50000
+2011,India,69,10000
+2011,Italy,24,30000
+2011,Mexico,15,30000
+2011,Netherlands,43,50000
+2011,Russian Federation,29,30000
+2011,United Kingdom of Great Britain and Northern Ireland,248,50000
+2011,United States of America,828,90000
+2012,Australia,120,90000
+2012,Canada,217,70000
+2012,France,81,50000
+2012,Germany,127,50000
+2012,India,240,10000
+2012,Italy,65,30000
+2012,Mexico,15,30000
+2012,Netherlands,80,50000
+2012,Russian Federation,93,30000
+2012,United Kingdom of Great Britain and Northern Ireland,364,70000
+2012,United States of America,1230,90000
+2013,Australia,131,90000
+2013,Canada,287,70000
+2013,France,132,50000
+2013,Germany,254,70000
+2013,India,319,10000
+2013,Italy,74,30000
+2013,Mexico,14,30000
+2013,Netherlands,96,50000
+2013,Russian Federation,129,30000
+2013,United Kingdom of Great Britain and Northern Ireland,504,70000
+2013,United States of America,2045,90000
+2014,Argentina,22,30000
+2014,Australia,108,90000
+2014,Austria,33,50000
+2014,Belgium,33,50000
+2014,Brazil,74,30000
+2014,Bulgaria,21,10000
+2014,Canada,178,70000
+2014,China,28,30000
+2014,Colombia,14,10000
+2014,Czech Republic,17,30000
+2014,Denmark,36,90000
+2014,Finland,21,70000
+2014,France,127,50000
+2014,Germany,228,50000
+2014,Greece,18,30000
+2014,Hungary,15,10000
+2014,India,461,10000
+2014,"Iran, Islamic Republic of...",14,10000
+2014,Ireland,29,90000
+2014,Israel,61,70000
+2014,Italy,68,30000
+2014,Japan,10,80000
+2014,Mexico,22,30000
+2014,Netherlands,78,50000
+2014,New Zealand,29,70000
+2014,Norway,26,90000
+2014,Poland,63,10000
+2014,Portugal,12,30000
+2014,Romania,28,20000
+2014,Russian Federation,99,30000
+2014,South Africa,23,30000
+2014,Spain,72,30000
+2014,Sweden,53,70000
+2014,Switzerland,54,90000
+2014,Turkey,43,10000
+2014,Ukraine,42,20000
+2014,United Kingdom of Great Britain and Northern Ireland,486,70000
+2014,United States of America,1419,90000
+2015,Argentina,60,30000
+2015,Australia,309,70000
+2015,Austria,85,50000
+2015,Belgium,101,30000
+2015,Brazil,173,30000
+2015,Bulgaria,51,30000
+2015,Canada,383,70000
+2015,China,110,30000
+2015,Colombia,19,30000
+2015,Czech Republic,72,30000
+2015,Denmark,106,70000
+2015,Finland,107,50000
+2015,France,361,50000
+2015,Germany,659,50000
+2015,Greece,59,30000
+2015,Hungary,64,30000
+2015,India,1053,10000
+2015,"Iran, Islamic Republic of...",73,10000
+2015,Ireland,85,50000
+2015,Israel,79,70000
+2015,Italy,181,30000
+2015,Japan,30,50000
+2015,Mexico,69,10000
+2015,Netherlands,226,50000
+2015,New Zealand,70,70000
+2015,Norway,96,90000
+2015,Poland,278,30000
+2015,Portugal,92,10000
+2015,Romania,80,30000
+2015,Russian Federation,240,10000
+2015,South Africa,71,30000
+2015,Spain,300,30000
+2015,Sweden,251,50000
+2015,Switzerland,138,90000
+2015,Turkey,91,30000
+2015,Ukraine,99,30000
+2015,United Kingdom of Great Britain and Northern Ireland,1157,50000
+2015,United States of America,2647,90000
+2016,Argentina,162,25000
+2016,Australia,565,65000
+2016,Austria,164,50000
+2016,Belgium,238,45000
+2016,Brazil,427,25000
+2016,Bulgaria,90,25000
+2016,Canada,1015,65000
+2016,China,132,25000
+2016,Colombia,30,15000
+2016,Czech Republic,117,25000
+2016,Denmark,271,75000
+2016,Finland,214,55000
+2016,France,730,45000
+2016,Germany,1559,55000
+2016,Greece,140,25000
+2016,Hungary,75,25000
+2016,India,873,15000
+2016,"Iran, Islamic Republic of...",59,15000
+2016,Ireland,237,55000
+2016,Israel,217,75000
+2016,Italy,488,35000
+2016,Japan,95,45000
+2016,Mexico,184,25000
+2016,Netherlands,477,45000
+2016,New Zealand,180,65000
+2016,Norway,193,75000
+2016,Poland,672,25000
+2016,Portugal,183,15000
+2016,Romania,366,20000
+2016,Russian Federation,444,15000
+2016,South Africa,262,35000
+2016,Spain,523,35000
+2016,Sweden,709,55000
+2016,Switzerland,263,95000
+2016,Turkey,193,25000
+2016,Ukraine,295,25000
+2016,United Kingdom of Great Britain and Northern Ireland,2549,55000
+2016,United States of America,8191,95000
+2017,Argentina,48,24202
+2017,Australia,244,68182
+2017,Austria,107,48925
+2017,Belgium,85,38710
+2017,Brazil,157,24764
+2017,Bulgaria,40,27895
+2017,Canada,647,53030
+2017,China,38,37064
+2017,Colombia,13,17000
+2017,Czech Republic,55,23493
+2017,Denmark,66,71225
+2017,Finland,68,48387
+2017,France,444,41075
+2017,Germany,864,53763
+2017,Greece,49,22581
+2017,Hungary,58,26707
+2017,India,294,17357
+2017,"Iran, Islamic Republic of...",15,15435
+2017,Ireland,93,62366
+2017,Israel,118,80863
+2017,Italy,190,30108
+2017,Japan,42,36133
+2017,Mexico,59,19139
+2017,Netherlands,193,51613
+2017,New Zealand,70,60714
+2017,Norway,75,72368
+2017,Poland,209,24691
+2017,Portugal,56,19355
+2017,Romania,74,25784
+2017,Russian Federation,118,26399
+2017,South Africa,80,37120
+2017,Spain,263,32258
+2017,Sweden,165,54299
+2017,Switzerland,120,95250
+2017,Turkey,43,24793
+2017,Ukraine,34,36000
+2017,United Kingdom of Great Britain and Northern Ireland,1361,49375
+2017,United States of America,3679,95000
+2018,Argentina,191,26700
+2018,Australia,903,79973
+2018,Austria,255,56543
+2018,Belgium,299,44544
+2018,Brazil,681,23952
+2018,Bulgaria,133,30000
+2018,Canada,1541,64417
+2018,China,203,29916
+2018,Colombia,104,23198
+2018,Czech Republic,223,33588
+2018,Denmark,265,82836
+2018,Finland,244,58752
+2018,France,1067,48955
+2018,Germany,2313,63642
+2018,Greece,168,24575
+2018,Hungary,166,30840
+2018,India,1673,19568
+2018,"Iran, Islamic Republic of...",128,16644
+2018,Ireland,215,69761
+2018,Israel,371,91284
+2018,Italy,500,36716
+2018,Japan,134,54023
+2018,Mexico,205,22560
+2018,Netherlands,677,57276
+2018,New Zealand,224,65776
+2018,Norway,274,80340
+2018,Poland,605,31764
+2018,Portugal,224,28396
+2018,Romania,242,31536
+2018,Russian Federation,814,25476
+2018,South Africa,267,42528
+2018,Spain,733,36716
+2018,Sweden,550,59880
+2018,Switzerland,370,97701
+2018,Turkey,274,25748
+2018,Ukraine,258,27600
+2018,United Kingdom of Great Britain and Northern Ireland,2807,58340
+2018,United States of America,10823,100000
+2019,Argentina,245,20352
+2019,Australia,931,74827
+2019,Austria,345,54996
+2019,Belgium,395,45830
+2019,Brazil,928,22946
+2019,Bulgaria,328,29484
+2019,Canada,1765,65424
+2019,China,193,29652
+2019,Colombia,117,21360
+2019,Czech Republic,341,35637
+2019,Denmark,340,82860
+2019,Finland,319,56376
+2019,France,1344,45830
+2019,Germany,2821,63016
+2019,Greece,239,22915
+2019,Hungary,257,27276
+2019,India,1817,20150
+2019,"Iran, Islamic Republic of...",174,17772
+2019,Ireland,234,70178
+2019,Israel,481,94020
+2019,Italy,691,34368
+2019,Japan,211,49320
+2019,Mexico,295,21360
+2019,Netherlands,874,54996
+2019,New Zealand,265,58624
+2019,Norway,334,77022
+2019,Poland,947,32064
+2019,Portugal,298,25206
+2019,Romania,315,30936
+2019,Russian Federation,827,27504
+2019,South Africa,311,40524
+2019,Spain,938,38154
+2019,Sweden,779,55680
+2019,Switzerland,414,96444
+2019,Turkey,356,19584
+2019,Ukraine,350,32460
+2019,United Kingdom of Great Britain and Northern Ireland,2952,58881
+2019,United States of America,12121,105000
+2020,Argentina,141,20436
+2020,Australia,597,73491
+2020,Austria,204,54180
+2020,Belgium,209,45396
+2020,Brazil,761,21996
+2020,Bulgaria,147,33156
+2020,Canada,1104,65974
+2020,China,80,35868
+2020,Colombia,110,22776
+2020,Czech Republic,227,38976
+2020,Denmark,199,81624
+2020,Finland,193,58368
+2020,France,922,45401
+2020,Germany,1799,62697
+2020,Greece,157,23352
+2020,Hungary,175,28860
+2020,India,1200,19546
+2020,"Iran, Islamic Republic of...",149,22800
+2020,Ireland,209,64859
+2020,Israel,285,98064
+2020,Italy,513,32429
+2020,Japan,144,53957
+2020,Mexico,213,24564
+2020,Netherlands,630,56642
+2020,New Zealand,155,61973
+2020,Norway,229,76066
+2020,Poland,542,30984
+2020,Portugal,195,28536
+2020,Romania,229,31620
+2020,Russian Federation,472,28308
+2020,South Africa,228,37764
+2020,Spain,614,37834
+2020,Sweden,502,53286
+2020,Switzerland,249,101649
+2020,Turkey,263,19728
+2020,Ukraine,211,35232
+2020,United Kingdom of Great Britain and Northern Ireland,2005,61398
+2020,United States of America,6830,110000
+2021,Argentina,290,38928
+2021,Australia,766,78470
+2021,Austria,308,57865
+2021,Belgium,337,45396
+2021,Brazil,1123,26940
+2021,Bulgaria,199,34476
+2021,Canada,1439,73362
+2021,China,248,36870
+2021,Colombia,203,26484
+2021,Czech Republic,297,38976
+2021,Denmark,335,83364
+2021,Finland,325,60972
+2021,France,1286,46810
+2021,Germany,2556,64859
+2021,Greece,247,25944
+2021,Hungary,202,32712
+2021,India,2205,21361
+2021,"Iran, Islamic Republic of...",256,31356
+2021,Ireland,184,75669
+2021,Israel,408,108564
+2021,Italy,684,34591
+2021,Japan,220,60126
+2021,Mexico,314,26820
+2021,Netherlands,795,58368
+2021,New Zealand,266,68362
+2021,Norway,368,78764
+2021,Poland,751,36444
+2021,Portugal,266,31184
+2021,Romania,255,35280
+2021,Russian Federation,672,35856
+2021,South Africa,287,48432
+2021,Spain,802,38915
+2021,Sweden,714,56460
+2021,Switzerland,395,102665
+2021,Turkey,389,28320
+2021,Ukraine,343,44400
+2021,United Kingdom of Great Britain and Northern Ireland,2346,70649
+2021,United States of America,8249,120000
+2022,Argentina,167,30300
+2022,Australia,642,92002
+2022,Austria,285,57588
+2022,Belgium,259,49056
+2022,Brazil,884,29050
+2022,Bulgaria,137,39264
+2022,Canada,1132,89797
+2022,China,133,45048
+2022,Colombia,121,27168
+2022,Czech Republic,206,38976
+2022,Denmark,268,86040
+2022,Finland,242,60918
+2022,France,1061,49056
+2022,Germany,2198,67186
+2022,Greece,203,28152
+2022,Hungary,168,31788
+2022,India,1249,25794
+2022,"Iran, Islamic Republic of...",153,53892
+2022,Ireland,151,89581
+2022,Israel,324,125547
+2022,Italy,576,37325
+2022,Japan,146,58814
+2022,Mexico,209,30108
+2022,Netherlands,656,63986
+2022,New Zealand,201,77200
+2022,Norway,264,80891
+2022,Poland,547,41628
+2022,Portugal,269,39458
+2022,Romania,181,42708
+2022,Russian Federation,382,41556
+2022,South Africa,197,48552
+2022,Spain,740,42657
+2022,Sweden,531,60948
+2022,Switzerland,360,108590
+2022,Turkey,266,22548
+2022,Ukraine,149,42000
+2022,United Kingdom of Great Britain and Northern Ireland,2022,75384
+2022,United States of America,6719,134000
+2023,Argentina,154,34922
+2023,Australia,947,94363
+2023,Austria,359,71750
+2023,Belgium,339,58899
+2023,Brazil,835,33475
+2023,Bulgaria,174,45983
+2023,Canada,1713,89222
+2023,China,129,50648
+2023,Colombia,151,32925
+2023,Czech Republic,278,53136
+2023,Denmark,415,93173
+2023,Finland,360,69608
+2023,France,1415,55687
+2023,Germany,3091,74963
+2023,Greece,256,37481
+2023,Hungary,215,38807
+2023,India,1129,26657
+2023,"Iran, Islamic Republic of...",104,59764
+2023,Ireland,240,96381
+2023,Israel,377,117603
+2023,Italy,806,42836
+2023,Japan,150,57346
+2023,Mexico,203,40075
+2023,Netherlands,976,72821
+2023,New Zealand,314,75878
+2023,Norway,424,73396
+2023,Poland,680,51681
+2023,Portugal,373,49261
+2023,Romania,224,47254
+2023,Russian Federation,242,38488
+2023,South Africa,250,43920
+2023,Spain,934,48190
+2023,Sweden,833,57588
+2023,Switzerland,468,122340
+2023,Turkey,223,28204
+2023,Ukraine,224,54237
+2023,United Kingdom of Great Britain and Northern Ireland,2988,80690
+2023,United States of America,9407,140000
+2024,Argentina,58,52500
+2024,Australia,384,95796
+2024,Austria,194,69814
+2024,Belgium,148,64444
+2024,Brazil,388,29465
+2024,Bulgaria,71,51078
+2024,Canada,645,87231
+2024,China,63,41392
+2024,Colombia,44,45420
+2024,Czech Republic,152,51406
+2024,Denmark,146,93601
+2024,Finland,120,69814
+2024,France,708,53703
+2024,Germany,1448,75184
+2024,Greece,128,36894
+2024,Hungary,106,45655
+2024,India,563,27516
+2024,"Iran, Islamic Republic of...",51,71280
+2024,Ireland,87,91295
+2024,Israel,165,120080
+2024,Italy,408,42425
+2024,Japan,86,50915
+2024,Mexico,103,32345
+2024,Netherlands,395,70888
+2024,New Zealand,125,73748
+2024,Norway,191,79552
+2024,Poland,301,56917
+2024,Portugal,140,48333
+2024,Romania,81,53703
+2024,Russian Federation,150,33613
+2024,South Africa,104,45791
+2024,Spain,413,49815
+2024,Sweden,342,57588
+2024,Switzerland,254,116988
+2024,Turkey,110,32460
+2024,Ukraine,666,45000
+2024,United Kingdom of Great Britain and Northern Ireland,1089,82802
+2024,United States of America,3523,140000
+2025,Argentina,83,42653
+2025,Australia,439,99464
+2025,Austria,234,80560
+2025,Belgium,154,69609
+2025,Brazil,419,36000
+2025,Bulgaria,116,56934
+2025,Canada,728,91198
+2025,China,81,45268
+2025,Colombia,67,48000
+2025,Czech Republic,208,58988
+2025,Denmark,185,101088
+2025,Finland,151,78890
+2025,France,795,61488
+2025,Germany,1760,84691
+2025,Greece,132,45072
+2025,Hungary,113,52050
+2025,India,606,30222
+2025,"Iran, Islamic Republic of...",37,59822
+2025,Ireland,120,116015
+2025,Israel,143,141188
+2025,Italy,453,48726
+2025,Japan,97,62180
+2025,Mexico,130,37900
+2025,Netherlands,495,81210
+2025,New Zealand,137,81920
+2025,Norway,169,88945
+2025,Poland,352,58946
+2025,Portugal,168,58819
+2025,Romania,119,57437
+2025,Russian Federation,84,45296
+2025,South Africa,126,54744
+2025,Spain,445,61720
+2025,Sweden,381,71698
+2025,Switzerland,333,139864
+2025,Turkey,102,42668
+2025,Ukraine,346,42500
+2025,United Kingdom of Great Britain and Northern Ireland,1220,93938
+2025,United States of America,3892,145000
+2026,Argentina,34,52842
+2026,Australia,264,104550
+2026,Austria,140,80358
+2026,Belgium,91,72786
+2026,Brazil,158,42670
+2026,Bulgaria,62,52656
+2026,Canada,449,92188
+2026,China,29,36210
+2026,Colombia,34,48272
+2026,Czech Republic,104,58320
+2026,Denmark,113,106496
+2026,Finland,69,75061
+2026,France,458,61413
+2026,Germany,1096,85296
+2026,Greece,62,45491
+2026,Hungary,64,60920
+2026,India,292,28726
+2026,"Iran, Islamic Republic of...",6,20798
+2026,Ireland,62,112022
+2026,Israel,67,160021
+2026,Italy,239,45491
+2026,Japan,70,54324
+2026,Mexico,58,40040
+2026,Netherlands,313,79610
+2026,New Zealand,88,78836
+2026,Norway,101,100165
+2026,Poland,199,61789
+2026,Portugal,112,56864
+2026,Romania,56,49780
+2026,Russian Federation,55,49136
+2026,South Africa,51,59748
+2026,Spain,269,68237
+2026,Sweden,198,71965
+2026,Switzerland,202,134375
+2026,Turkey,45,42213
+2026,Ukraine,153,45000
+2026,United Kingdom of Great Britain and Northern Ireland,753,93098
+2026,United States of America,2318,149844
+All years,Argentina,1655,29064
+All years,Australia,7438,83512
+All years,Austria,2713,59970
+All years,Belgium,2688,49000
+All years,Brazil,7008,26232
+All years,Bulgaria,1569,35000
+All years,Canada,13360,72469
+All years,China,1467,34606
+All years,Colombia,1027,26484
+All years,Czech Republic,2297,40944
+All years,Denmark,2745,86271
+All years,Finland,2433,59970
+All years,France,10980,50000
+All years,Germany,22838,67032
+All years,Greece,1858,28607
+All years,Hungary,1678,33318
+All years,India,14043,20148
+All years,"Iran, Islamic Republic of...",1219,25332
+All years,Ireland,1946,75000
+All years,Israel,3096,102264
+All years,Italy,5960,36716
+All years,Japan,1435,54023
+All years,Mexico,2108,25860
+All years,Netherlands,7004,61935
+All years,New Zealand,2124,69307
+All years,Norway,2744,79062
+All years,Poland,6146,35268
+All years,Portugal,2388,34269
+All years,Romania,2250,31812
+All years,Russian Federation,4850,29256
+All years,South Africa,2257,41497
+All years,Spain,7046,40694
+All years,Sweden,6008,57684
+All years,Switzerland,3620,110000
+All years,Turkey,2398,25000
+All years,Ukraine,3170,37026
+All years,United Kingdom of Great Britain and Northern Ireland,24851,65424
+All years,United States of America,83921,110000

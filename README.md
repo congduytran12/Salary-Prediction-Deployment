@@ -2,7 +2,7 @@
 
 [![tests](https://github.com/congduytran12/Salary-Prediction-Deployment/actions/workflows/tests.yml/badge.svg)](https://github.com/congduytran12/Salary-Prediction-Deployment/actions/workflows/tests.yml) [![lint](https://github.com/congduytran12/Salary-Prediction-Deployment/actions/workflows/lint.yml/badge.svg)](https://github.com/congduytran12/Salary-Prediction-Deployment/actions/workflows/lint.yml)
 
-**Live app:** https://congduytran12-salary-prediction.streamlit.app (the Explore page needs the survey data, which is not included in the hosted copy; run `python download_data.py` locally).
+**Live app:** https://congduytran12-salary-prediction.streamlit.app (its Explore page reads the small tables in `explore_data/`, see [Explore page data](#explore-page-data)).
 
 Build a Machine Learning web application from scratch in Python with Streamlit. We use real world data to build a machine learning model. Firstly, we analyze the data and build our model, then we build the web app using streamlit.
 
@@ -15,17 +15,22 @@ The app returns an estimate and a likely range (10th to 90th percentile of simil
 
 ![plot](./images/predict.png)
 
-## Number of Data from Different Countries
-![plot](./images/explore1.png)
+The Explore page charts medians (a few very high salaries move a mean a lot) for every survey year or for all years together; see [Explore page data](#explore-page-data) for where the numbers come from.
 
-## Mean Salary Based On Country
-![plot](./images/explore2.png)
+## Respondents by Country
+![Bars: the ten countries with the most respondents and the rest as Other, with their share](./images/explore1.png)
 
-## Mean Salary Based On Experience
-![plot](./images/explore3.png)
+## Median Salary by Country
+![Bars: median salary of each country with enough respondents](./images/explore2.png)
 
-## Median Salary By Job Type
-![plot](./images/explore4.png)
+## Median Salary by Experience
+![Line: median salary by years of professional experience, rising with experience](./images/explore3.png)
+
+## Median Salary by Job Type
+![Bars: median salary of each job type](./images/explore4.png)
+
+## Median Salary by Survey Year
+![Line: median salary of each survey year](./images/explore5.png)
 
 ## Data
 Stack Overflow Developer Survey 2011-2026 (ODbL licence, from https://github.com/StackExchange/Survey). Download it (about 1.5 GB, not stored in the repo):
@@ -46,6 +51,16 @@ Job type (`Role`) and languages come from different questions in each year ("Occ
 Other cleaning: salaries between $10k and $250k; country names unified (e.g. "United States" and "United States of America"), regions and "prefer not to say" dropped; countries with at least 1,000 responses over all years kept. That leaves 274,338 rows from 38 countries.
 
 Limits to keep in mind: range answers are replaced by their midpoint (open ends: "less than X" becomes X/2, "more than X" 1.25 X, experience "11+" 13 years), so 2011-2016 salaries are coarser than later ones; the 2015-2016 education is only known for computer-science degrees; 2011-2014 may include part-time and freelance workers. The `Year` feature lets the model learn these differences.
+
+### Explore page data
+The Explore page does not read the 1.5 GB survey. It reads four small tables in `explore_data/` (`country.csv`, `experience.csv`, `role.csv`, `year.csv`): for every survey year and for all years together, the number of respondents and the **median** salary of each country, experience band (<1, 1-2, 3-4, 5-9, 10-14, 15-19, 20-29 and 30+ years), job type and survey year. Medians are used because a few very high salaries move a mean a lot, and groups with fewer than 30 respondents are not charted. When the tables are missing, the page aggregates local survey files instead, and shows a notice if it has neither.
+
+Build or refresh the tables, then commit `explore_data/`:
+
+    python download_data.py          # once, about 1.5 GB
+    python build_explore_data.py
+
+or run the `build-explore-data` workflow in the repository's Actions tab: it downloads the survey on GitHub, builds the tables and pushes them to a new branch, from which you open a pull request. The tables are aggregates computed from the Stack Overflow Developer Survey, so its ODbL licence and attribution (see above) apply to them as well.
 
 ## Train and evaluate
     python train_model.py
@@ -72,11 +87,19 @@ After "Calculate salary" the expander "Why this estimate?" takes the estimate ap
 
 Note: earlier versions of this project measured error on the training data, which is over-optimistic (an unpruned tree or forest nearly memorises it). All errors above come from data the models did not see.
 
+## Keeping the hosted app awake
+Streamlit Community Cloud puts an app to sleep after 12 hours without a visitor, and the next visitor has to click "Yes, get this app back up!". The `keep-awake` workflow (`.github/workflows/keep-awake.yml`) opens the app in a headless browser every 5 hours with `tools/keep_awake.py` and clicks that button if the sleep screen is showing. A plain HTTP request is not enough: only a browser session counts as a visit.
+
+- It visits `https://congduytran12-salary-prediction.streamlit.app`; set the repository variable `APP_URL` to use another address.
+- If the app is not up after 4 minutes the run fails (GitHub can email you about failed runs, depending on your notification settings), and a screenshot of what the browser saw is attached to the run.
+- GitHub switches scheduled workflows off after 60 days without a commit to the repository; push a commit or re-enable the workflow in the Actions tab.
+- To run it yourself: `pip install playwright && playwright install chromium && python tools/keep_awake.py <app url>`.
+
 ## Tests
     pip install pytest
     python -m pytest -q
 
-The explanation tests use the committed `saved_steps.pkl.gz`. The data tests use small synthetic surveys in each year's real column layout, so they run without the download.
+The explanation tests use the committed `saved_steps.pkl.gz`. The data tests, including those for the Explore tables and page, use small synthetic surveys in each year's real column layout, so they run without the download. The tests of `tools/keep_awake.py` need Playwright and a browser (`pip install playwright && playwright install chromium`, or set `CHROME_PATH`) and are skipped without them.
 
 ## Create a virtual environment:
     python -m venv .venv
