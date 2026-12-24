@@ -200,7 +200,8 @@ def test_pipeline_predicts_for_all_ui_inputs():
         v = predict_salary(tree, "India", edu, 3, 2026)
         assert 0 < v < 400_000
         est, low, high = predict_range(tree, "India", edu, 3, 2026, "Data & ML", ["Python", "SQL"])
-        assert 0 < low <= est <= high < 500_000
+        assert salary_data.MIN_SALARY <= est <= salary_data.MAX_SALARY
+        assert salary_data.MIN_SALARY <= low <= high <= salary_data.MAX_SALARY
 
 
 def test_role_buckets():
@@ -248,9 +249,11 @@ def test_boosted_model_gives_ordered_ranges_around_its_estimate():
     assert (low <= high).all() and np.isfinite(low).all()
     assert 0.5 < ((y >= low) & (y <= high)).mean() <= 1
     assert len(model.background) == min(salary_model.BACKGROUND_ROWS, len(X))
-    from predict_page import predict_range
+    from predict_page import make_row, predict_range
     est, lo, hi = predict_range(model, "India", salary_data.EDUCATION_LEVELS[0], 3, 2026, "Data & ML", ["Python"])
-    assert 0 < lo <= est <= hi
+    assert salary_data.MIN_SALARY <= est <= salary_data.MAX_SALARY and 0 < lo <= hi
+    measured = model.predict_interval(make_row("India", salary_data.EDUCATION_LEVELS[0], 3, 2026, "Data & ML", ["Python"]))
+    assert (lo, hi) == (float(measured[0][0]), float(measured[1][0]))  # the page shows the range that is measured
 
 
 def test_the_deployed_model_follows_the_lower_cv_error_and_forward_check_uses_it():
@@ -469,3 +472,77 @@ def test_experience_check_is_zero_for_a_monotone_model():
     X = pd.DataFrame({"YearsCodePro": np.arange(30) % 7.0})
     assert train_model.experience_check(Rising(), X) == {"profiles": 30, "estimate_largest_fall": 0.0,
                                                          "low_largest_fall": 0.0, "high_largest_fall": 0.0}
+
+
+class FixedAnswer:
+    """A model that gives one estimate and one range, whatever the profile."""
+
+    def __init__(self, estimate, low, high):
+        self.estimate, self.low, self.high = estimate, low, high
+
+    def predict(self, X):
+        return np.full(len(X), float(self.estimate))
+
+    def predict_interval(self, X):
+        return np.full(len(X), float(self.low)), np.full(len(X), float(self.high))
+
+
+PROFILE = ("India", salary_data.EDUCATION_LEVELS[0], 3, 2026)
+
+
+def test_the_page_shows_the_range_that_was_measured_and_does_not_stretch_it_to_the_estimate():
+    from predict_page import predict_range
+    est, low, high = predict_range(FixedAnswer(120_000, 50_000, 90_000), *PROFILE)
+    assert (est, low, high) == (120_000, 50_000, 90_000)  # the estimate lies above the range: the range stays as measured
+    est, low, high = predict_range(FixedAnswer(30_000, 50_000, 90_000), *PROFILE)
+    assert (est, low, high) == (30_000, 50_000, 90_000)
+
+
+def test_the_estimate_and_the_range_stay_within_the_salaries_of_the_survey():
+    from predict_page import experience_curve, predict_range, predict_salary
+    lo, hi = salary_data.MIN_SALARY, salary_data.MAX_SALARY
+    assert predict_range(FixedAnswer(-5_000, 2_000, 400_000), *PROFILE) == (lo, lo, hi)
+    assert predict_range(FixedAnswer(900_000, 100_000, 200_000), *PROFILE)[0] == hi
+    assert predict_salary(FixedAnswer(-5_000, 0, 0), *PROFILE) == lo and predict_salary(FixedAnswer(900_000, 0, 0), *PROFILE) == hi
+    curve = experience_curve(FixedAnswer(900_000, 0, 0), "India", salary_data.EDUCATION_LEVELS[0], 2026)
+    assert (curve == hi).all() and len(curve) == 31
+
+
+def test_each_model_reports_which_promises_it_keeps():
+    from sklearn.tree import DecisionTreeRegressor
+    X_tr, _, y_tr, _ = split_survey(5)
+    tree = salary_model.IntervalTree(train_model.make_pipeline(DecisionTreeRegressor(min_samples_leaf=30, random_state=0)).fit(X_tr, y_tr))
+    assert not tree.fit_intervals(X_tr, y_tr).calibrated and not tree.monotone_in_experience  # the fallback keeps neither
+    boosted = salary_model.BoostedModel(salary_model.boosting_pipeline(monotone=True).fit(X_tr, y_tr)).fit_intervals(X_tr, y_tr)
+    assert boosted.calibrated and boosted.monotone_in_experience and train_model.missing_guarantees(boosted) == []
+    free = salary_model.BoostedModel(salary_model.boosting_pipeline().fit(X_tr, y_tr)).fit_intervals(X_tr, y_tr)
+    assert free.calibrated and not free.monotone_in_experience
+    assert train_model.missing_guarantees(free) == ["an estimate that never falls with more years of experience"]
+    assert len(train_model.missing_guarantees(tree)) == 2
+    del boosted.__dict__["q_hat"], boosted.__dict__["calibration_rows"]  # what a model saved before the calibration has
+    assert not boosted.calibrated and boosted.monotone_in_experience
+    few = X_tr.head(30)
+    small = salary_model.BoostedModel(salary_model.boosting_pipeline().fit(few, y_tr.head(30))).fit_intervals(few, y_tr.head(30))
+    assert small.calibration_rows == 0 and not small.calibrated  # too few rows to hold any out
+
+
+def test_the_range_sentence_promises_80_percent_only_for_a_calibrated_range():
+    import types
+    from predict_page import range_text
+    text = range_text(types.SimpleNamespace(calibrated=True), 40_000, 90_000, 0.801)
+    assert "$40,000" in text and "$90,000" in text and "built to contain the real salary of about 80%" in text
+    assert "held for 80% of them" in text
+    for model in (types.SimpleNamespace(calibrated=False), object()):  # the decision tree; a model without the flag
+        text = range_text(model, 40_000, 90_000, 0.712)
+        assert "built to contain" not in text and "not calibrated" in text and "well below 80%" in text
+        assert "held for 71% of them" in text
+    assert "held for" not in range_text(types.SimpleNamespace(calibrated=True), 1, 2)  # nothing measured: nothing claimed
+
+
+def test_experience_bands_leave_no_gap_between_them():
+    values = np.array([0, 0.5, 1, 2, 2.5, 3, 5, 5.5, 6, 10, 10.5, 11, 20, 20.5, 21, 35, 50], dtype=float)
+    X = pd.DataFrame({"Year": 2020, "Country": "A", "YearsCodePro": np.tile(values, 10)})
+    y = np.full(len(X), 100.0)
+    groups = train_model.interval_scores(FixedRangeModel(y), X, y)["by_experience"]
+    assert sum(g["n"] for g in groups.values()) == len(X)  # 2.5, 5.5, 10.5 and 20.5 belong to a band too
+    assert [g["n"] for g in groups.values()] == [50, 30, 30, 30, 30]

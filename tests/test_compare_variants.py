@@ -90,6 +90,64 @@ def test_a_log_scale_range_is_moved_on_the_log_scale_and_returned_in_dollars():
     assert low[0] == pytest.approx(60_000.0 * np.exp(-0.1 - offset)) and high[0] == pytest.approx(60_000.0 * np.exp(0.1 + offset))
 
 
+def test_a_negative_offset_larger_than_half_the_range_does_not_turn_the_range_round():
+    pair = [Fixed("lo"), Fixed("hi")]
+    X_cal = pd.DataFrame({"lo": np.full(30, 20_000.0), "hi": np.full(30, 220_000.0)})
+    y_cal = np.full(30, 120_000.0)  # every calibration salary is 100,000 inside both ends: the offset is -100,000
+    X_test = pd.DataFrame({"lo": [60_000.0, 10_000.0], "hi": [100_000.0, 230_000.0]})
+    low, high, offset = cv.cqr_range(pair, X_cal, y_cal, X_test, log=False)
+    assert offset == pytest.approx(-100_000.0)
+    assert (low <= high).all()
+    assert low[0] == pytest.approx(80_000.0) and high[0] == pytest.approx(80_000.0)  # the ends would be 160,000 and 0: both go to the middle
+    assert low[1] == pytest.approx(110_000.0) and high[1] == pytest.approx(130_000.0)  # an ordinary range is only moved
+    metrics = cv.interval_metrics(np.array([80_000.0, 120_000.0]), low, high)
+    assert metrics["mean_width"] == pytest.approx(10_000.0) and metrics["coverage"] == 1.0  # no negative width, no missed row
+
+
+def test_a_crossed_log_scale_range_is_put_in_the_middle_of_the_log_scale():
+    pair = [Fixed("lo"), Fixed("hi")]
+    X_cal = pd.DataFrame({"lo": np.full(30, np.log(10_000.0)), "hi": np.full(30, np.log(1_000_000.0))})
+    y_cal = np.full(30, 100_000.0)  # the centre of the range on the log scale: ln(10) = 2.3 inside each end
+    X_test = pd.DataFrame({"lo": [np.log(50_000.0)], "hi": [np.log(80_000.0)]})
+    low, high, offset = cv.cqr_range(pair, X_cal, y_cal, X_test, log=True)
+    assert offset == pytest.approx(-np.log(10.0))
+    assert low[0] == pytest.approx(high[0]) and low[0] == pytest.approx(np.sqrt(50_000.0 * 80_000.0))
+
+
+def test_the_results_file_is_replaced_in_one_step(tmp_path):
+    path = tmp_path / "runs.json"
+    cv.save_json(str(path), {"runs": [1]})
+    assert json.loads(path.read_text()) == {"runs": [1]}
+    cv.save_json(str(path), {"runs": [1, 2]})
+    assert json.loads(path.read_text()) == {"runs": [1, 2]}
+
+    class NotJson:  # json.dump writes part of the file and then fails on this
+        pass
+
+    with pytest.raises(TypeError):
+        cv.save_json(str(path), {"runs": [3], "after": NotJson()})
+    assert json.loads(path.read_text()) == {"runs": [1, 2]}  # the earlier file is untouched
+    assert [p.name for p in tmp_path.iterdir()] == ["runs.json"]  # and no half-written temporary file is left
+
+
+def test_main_writes_the_results_after_every_seed_through_save_json(tmp_path, monkeypatch):
+    writes = []
+    run = lambda seed: {"seed": seed, "mode": "random", "variant": "dollars", "estimate": {"rmse": 1.0, "mae": 1.0, "r2": 0.5},  # noqa: E731
+                        "experience": {"any_drop": 0.0, "drop_over_1000": 0.0, "largest_drop": 0.0},
+                        "ranges": {"cqr": {"coverage": 0.8, "mean_width": 1.0, "median_width": 1.0, "interval_score": 1.0}}}
+    monkeypatch.setattr(cv, "load_survey", lambda data_dir: pd.DataFrame({"a": range(7)}))
+    monkeypatch.setattr(cv, "run_seed", lambda df, seed, forward, only, max_iter, log: [run(seed)])
+    real = cv.save_json
+    monkeypatch.setattr(cv, "save_json", lambda path, payload: (writes.append(len(payload["runs"])), real(path, payload))[1])
+    out = tmp_path / "out.json"
+    monkeypatch.setattr(sys, "argv", ["compare_variants.py", "--seeds", "3", "--out", str(out)])
+    cv.main()
+    assert writes == [1, 2, 3]
+    saved = json.loads(out.read_text())
+    assert saved["rows"] == 7 and [r["seed"] for r in saved["runs"]] == [0, 1, 2]
+    assert [p.name for p in tmp_path.iterdir()] == ["out.json"]
+
+
 class Steps:
     """Estimate of a profile as a function of YearsCodePro: `steps` is the list of values for 0, 1, 2, ... years."""
 
