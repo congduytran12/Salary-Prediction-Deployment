@@ -259,3 +259,213 @@ def test_the_deployed_model_follows_the_lower_cv_error_and_forward_check_uses_it
     assert best == min(train_model.DEPLOYABLE, key=lambda k: results[k]["cv_rmse"])
     fwd = train_model.temporal_check(df, results, fitted, best)
     assert fwd["models"]["Gradient Boosting"]["rmse"] > 0 and 0 < fwd["interval"]["coverage"] <= 1
+
+
+# ---- the calibrated salary range and the monotone experience effect ------------------------------------------------
+
+
+def test_conformal_offset_takes_the_ceil_n_plus_1_times_coverage_th_smallest_score():
+    off = salary_model.conformal_offset
+    assert off(list(range(1, 11))) == 9           # n = 10, alpha = 0.2: ceil(11 * 0.8) = 9th smallest
+    assert off([5, 1, 4, 2, 3, 9, 8, 7, 6, 10]) == 9  # the order of the scores does not matter
+    assert off([1, 2, 3, 4]) == 4                 # n = 4: ceil(5 * 0.8) = 4th, the largest
+    assert off(list(range(1, 10)), alpha=0.1) == 9  # n = 9: ceil(10 * 0.9) = 9
+    assert off([-3.0, -2.0, -1.0, 0.0, 1.0]) == 1.0  # scores can be negative (the boosters were too wide)
+    with pytest.raises(ValueError, match="too few"):
+        off([1, 2, 3])                            # n = 3: ceil(4 * 0.8) = 4 > 3
+
+
+def split_survey(seed=0):
+    from sklearn.model_selection import train_test_split
+    df = synthetic_survey()
+    X, y = df[train_model.FEATURES], df["Salary"]
+    return train_test_split(X, y, test_size=0.3, random_state=seed)
+
+
+def test_the_boosted_range_holds_for_about_80_percent_of_new_rows():
+    X_tr, X_te, y_tr, y_te = split_survey()
+    model = salary_model.BoostedModel(salary_model.boosting_pipeline(monotone=True).fit(X_tr, y_tr)).fit_intervals(X_tr, y_tr)
+    low, high = model.predict_interval(X_te)
+    coverage = ((y_te >= low) & (y_te <= high)).mean()
+    assert abs(coverage - 0.8) < 0.05, (coverage, len(X_te))
+    assert model.calibration_rows == round(salary_model.CALIBRATION_SHARE * len(X_tr)) and np.isfinite(model.q_hat)
+
+
+def test_the_range_is_the_percentile_boosters_moved_by_the_offset_and_cut_to_the_data_range():
+    X_tr, X_te, y_tr, _ = split_survey(1)
+    model = salary_model.BoostedModel(salary_model.boosting_pipeline().fit(X_tr, y_tr)).fit_intervals(X_tr, y_tr)
+    raw_low, raw_high = model._raw_interval(X_te)
+    low, high = model.predict_interval(X_te)
+    lo, hi = salary_data.MIN_SALARY, salary_data.MAX_SALARY
+    assert np.allclose(low, np.clip(raw_low - model.q_hat, lo, hi)) and np.allclose(high, np.clip(raw_high + model.q_hat, lo, hi))
+    assert low.min() >= lo and high.max() <= hi and (low <= high).all()
+
+
+def test_the_percentile_boosters_never_see_the_calibration_rows(monkeypatch):
+    X_tr, _, y_tr, _ = split_survey(2)
+    seen = []
+    real = salary_model.boosting_pipeline
+
+    def spy(**kwargs):
+        pipeline = real(**kwargs)
+        fit = pipeline.fit
+        pipeline.fit = lambda X, y: (seen.append(set(X.index)), fit(X, y))[1]
+        return pipeline
+
+    monkeypatch.setattr(salary_model, "boosting_pipeline", spy)
+    model = salary_model.BoostedModel(real().fit(X_tr, y_tr)).fit_intervals(X_tr, y_tr)
+    assert len(seen) == 2 and seen[0] == seen[1]  # the 10th and the 90th percentile booster: the same rows
+    assert len(seen[0]) == len(X_tr) - model.calibration_rows and model.calibration_rows > 0
+    assert seen[0] <= set(X_tr.index)
+
+
+def test_calibration_is_the_same_every_time_and_depends_on_the_seed():
+    X_tr, _, y_tr, _ = split_survey(3)
+    make = lambda seed: salary_model.BoostedModel(salary_model.boosting_pipeline().fit(X_tr, y_tr)).fit_intervals(X_tr, y_tr, seed=seed)  # noqa: E731
+    assert make(0).q_hat == make(0).q_hat and make(0).q_hat != make(5).q_hat
+
+
+def test_with_very_few_rows_nothing_is_held_out_and_the_range_is_not_moved():
+    df = synthetic_survey().head(30)
+    X, y = df[train_model.FEATURES], df["Salary"]
+    model = salary_model.BoostedModel(salary_model.boosting_pipeline().fit(X, y)).fit_intervals(X, y)
+    assert model.calibration_rows == 0 and model.q_hat == 0.0
+    low, high = model.predict_interval(X)
+    assert (low <= high).all()
+
+
+def test_a_model_pickled_before_the_range_was_calibrated_still_works():
+    X_tr, X_te, y_tr, _ = split_survey(4)
+    model = salary_model.BoostedModel(salary_model.boosting_pipeline().fit(X_tr, y_tr)).fit_intervals(X_tr, y_tr)
+    del model.__dict__["q_hat"], model.__dict__["calibration_rows"]  # what an old pickle has
+    assert model.q_hat == 0.0 and model.calibration_rows == 0
+    raw_low, raw_high = model._raw_interval(X_te)
+    low, high = model.predict_interval(X_te)
+    assert np.allclose(low, np.clip(raw_low, salary_data.MIN_SALARY, salary_data.MAX_SALARY))
+    assert np.allclose(high, np.clip(raw_high, salary_data.MIN_SALARY, salary_data.MAX_SALARY))
+
+
+def hump_survey():
+    """Salaries that rise for 10 years of experience and fall afterwards, so that an unconstrained model dips."""
+    df = synthetic_survey().copy()
+    rng = np.random.default_rng(0)
+    years = df["YearsCodePro"].to_numpy(float)
+    df["YearsCodePro"] = np.round(rng.uniform(0, 30, len(df)), 0)
+    years = df["YearsCodePro"].to_numpy()
+    df["Salary"] = 60_000 + 3_000 * np.minimum(years, 10) - 2_500 * np.maximum(years - 10, 0) + rng.normal(0, 4_000, len(df))
+    df["Salary"] = df["Salary"].clip(salary_data.MIN_SALARY, salary_data.MAX_SALARY)
+    return df
+
+
+def curve(model, df, rows=40):
+    base = df[train_model.FEATURES].head(rows).reset_index(drop=True)
+    return np.array([model.predict(base.assign(YearsCodePro=float(k))) for k in range(0, 31)])  # (31 experiences, rows)
+
+
+def test_the_experience_constraint_makes_every_profile_non_decreasing_in_experience():
+    df = hump_survey()
+    X, y = df[train_model.FEATURES], df["Salary"]
+    free = salary_model.boosting_pipeline().fit(X, y)
+    fixed = salary_model.boosting_pipeline(monotone=True).fit(X, y)
+    assert np.diff(curve(free, df), axis=0).min() < -1_000   # the data really pull the free model down after 10 years
+    assert np.diff(curve(fixed, df), axis=0).min() >= -1e-6  # the constrained one never goes down
+
+
+def test_the_percentile_boosters_follow_the_constraint_up_to_a_few_dollars():
+    """scikit-learn recomputes the leaf values of a percentile (quantile loss) booster after building each tree, which
+    can break the constraint a little: the dips that are left are tiny next to those of an unconstrained booster."""
+    df = hump_survey()
+    X, y = df[train_model.FEATURES], df["Salary"]
+    model = salary_model.BoostedModel(salary_model.boosting_pipeline(monotone=True).fit(X, y)).fit_intervals(X, y)
+    assert model.low_model.named_steps["model"].monotonic_cst == salary_model.MONOTONE
+    assert model.high_model.named_steps["model"].monotonic_cst == salary_model.MONOTONE
+
+    def largest_drop(booster):
+        return -np.diff(curve(booster, df), axis=0).min()
+
+    free = [salary_model.boosting_pipeline(loss="quantile", quantile=q, **salary_model.QUANTILE_PARAMS).fit(X, y) for q in (0.1, 0.9)]
+    worst_free = max(largest_drop(b) for b in free)
+    assert worst_free > 1_000
+    for booster in (model.low_model, model.high_model):
+        assert largest_drop(booster) < 100 and largest_drop(booster) < 0.05 * worst_free
+
+
+def test_the_deployed_boosting_candidate_is_the_constrained_one():
+    df = synthetic_survey()
+    _, fitted, _, _, _ = train_model.train(df, cv=3)
+    assert fitted["Gradient Boosting"].named_steps["model"].monotonic_cst == salary_model.MONOTONE
+
+
+class FixedRangeModel:
+    """Misses every second row by exactly 1 dollar: low = y + 1 there, low = y - 1 elsewhere (width 2 everywhere)."""
+
+    def __init__(self, y):
+        self.low = np.where(np.arange(len(y)) % 2 == 0, y - 1.0, y + 1.0)
+
+    def predict_interval(self, X):
+        return self.low, self.low + 2.0
+
+
+def test_interval_scores_report_coverage_width_interval_score_and_the_groups():
+    n = 240
+    X = pd.DataFrame({"Year": np.where(np.arange(n) < 120, 2020, 2021), "Country": np.where(np.arange(n) % 4 < 2, "A", "B"),
+                      "YearsCodePro": np.arange(n) % 11})
+    y = np.full(n, 100.0)
+    s = train_model.interval_scores(FixedRangeModel(y), X, y)
+    assert s["coverage"] == 0.5 and s["mean_width"] == 2.0 and s["median_width"] == 2.0 and s["n"] == n
+    assert s["interval_score"] == pytest.approx(7.0)  # covered rows: 2; missed rows: 2 + (2 / 0.2) * 1 = 12; mean of the two
+    assert set(s["by_country"]) == {"A", "B"} and set(s["by_year"]) == {"2020", "2021"}
+    assert s["by_year"]["2020"]["n"] == 120 and s["by_year"]["2020"]["coverage"] == 0.5
+    assert sum(g["n"] for g in s["by_experience"].values()) == n  # 0-2, 3-5 and 6-10 years cover 0..10
+    assert "offset" not in s  # a model without calibration reports none
+    assert "by_year" not in train_model.interval_scores(FixedRangeModel(y), X, y, breakdown=False)
+
+
+def test_small_groups_are_left_out_of_the_breakdown():
+    n = 100
+    X = pd.DataFrame({"Year": [2020] * 90 + [2021] * 10, "Country": ["A"] * n, "YearsCodePro": [4.0] * n})
+    y = np.full(n, 100.0)
+    s = train_model.interval_scores(FixedRangeModel(y), X, y)
+    assert set(s["by_year"]) == {"2020"} and set(s["by_experience"]) == {"3-5 years"}
+
+
+def test_training_reports_the_calibration_of_the_deployed_range():
+    df = synthetic_survey()
+    _, _, best, _, interval = train_model.train(df, cv=3)
+    if best == "Gradient Boosting":
+        assert interval["calibration_rows"] > 0 and np.isfinite(interval["offset"])
+    assert {"coverage", "mean_width", "median_width", "interval_score", "by_experience", "by_country", "by_year"} <= set(interval)
+
+
+class DipModel:
+    """At 6 years the estimate is 1,500 lower than the straight line, at 10 years the low end is 2,000 lower."""
+
+    def predict(self, X):
+        years = X["YearsCodePro"].to_numpy(float)
+        return 1_000 * years - 1_500 * (years == 6)
+
+    def predict_interval(self, X):
+        years = X["YearsCodePro"].to_numpy(float)
+        return 900 * years - 2_000 * (years == 10), 1_100 * years
+
+
+def test_experience_check_measures_the_largest_fall_between_neighbouring_years():
+    X = pd.DataFrame({"Year": [2020] * 50, "Country": ["A"] * 50, "YearsCodePro": np.arange(50) % 7.0})
+    check = train_model.experience_check(DipModel(), X, rows=20)
+    assert check["profiles"] == 20
+    assert check["estimate_largest_fall"] == 500.0   # 5 -> 6 years: 5,000 -> 4,500
+    assert check["low_largest_fall"] == 1_100.0      # 9 -> 10 years: 8,100 -> 7,000
+    assert check["high_largest_fall"] == 0.0
+
+
+def test_experience_check_is_zero_for_a_monotone_model():
+    class Rising:
+        def predict(self, X):
+            return 100.0 * X["YearsCodePro"].to_numpy(float)
+
+        def predict_interval(self, X):
+            return 90.0 * X["YearsCodePro"].to_numpy(float), 110.0 * X["YearsCodePro"].to_numpy(float)
+
+    X = pd.DataFrame({"YearsCodePro": np.arange(30) % 7.0})
+    assert train_model.experience_check(Rising(), X) == {"profiles": 30, "estimate_largest_fall": 0.0,
+                                                         "low_largest_fall": 0.0, "high_largest_fall": 0.0}
