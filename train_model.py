@@ -4,8 +4,11 @@ Usage:  python download_data.py && python train_model.py
 
 Pools the Stack Overflow surveys of 2011-2026 (Year is a feature, so the model can follow
 salary trends; Role and main programming languages are features too). Reports a random 80/20 hold-out and, separately, a forward-looking check:
-train on earlier years, test on the latest year. Gradient boosting is trained with fixed settings (early stopping on a validation part of the training rows).
+train on earlier years, test on the latest year. Gradient boosting is trained with fixed settings (early stopping on a validation part of the training rows),
+with the estimate forced to be non-decreasing in years of experience (all else equal).
 The app deploys the better of the decision tree and gradient boosting by cross-validated RMSE, never by test score.
+The boosted model's salary range is calibrated on rows kept out of fitting its percentile boosters, so that it holds
+for 80% of such rows (see salary_model.py); coverage is reported overall and by experience, country and year.
 Writes saved_steps.pkl.gz (used by the app)
 and metrics.json (results table).
 """
@@ -27,7 +30,7 @@ from sklearn.preprocessing import OneHotEncoder
 from sklearn.tree import DecisionTreeRegressor
 
 from salary_data import DATA_DIR, LANG_COLUMNS, load_survey
-from salary_model import BoostedModel, IntervalTree, boosting_pipeline
+from salary_model import CONFORMAL_ALPHA, BoostedModel, IntervalTree, boosting_pipeline
 
 SEED = 0
 FEATURES = ["Year", "Country", "EdLevel", "Role", "YearsCodePro", *LANG_COLUMNS]
@@ -87,7 +90,7 @@ def train(df, test_size=0.2, cv=3):
             "best_params": {k: (None if v is None else v) for k, v in best_params.items()},
         }
         fitted[name] = est
-    boost = boosting_pipeline()
+    boost = boosting_pipeline(monotone=True)  # more years of experience never lower the estimate (all else equal)
     cv_rmse = -cross_val_score(boost, X_tr, y_tr, cv=cv, scoring="neg_root_mean_squared_error").mean()
     boost.fit(X_tr, y_tr)
     results["Gradient Boosting"] = {
@@ -102,6 +105,7 @@ def train(df, test_size=0.2, cv=3):
     deployed = min(DEPLOYABLE, key=lambda k: results[k]["cv_rmse"])
     model = deploy(deployed, fitted[deployed], X_tr, y_tr)
     interval = interval_scores(model, X_te, y_te)
+    interval["experience_check"] = experience_check(model, X_te)
     return results, fitted, deployed, (len(X_tr), len(X_te)), interval
 
 
@@ -115,11 +119,63 @@ def deploy(name, estimator, X, y):
     return IntervalTree(estimator).fit_intervals(X, y)
 
 
-def interval_scores(model, X, y):
-    """How often the real salary falls inside the model's 10th-90th percentile range (target: 80%)."""
+EXPERIENCE_BUCKETS = [(0, 2, "0-2 years"), (3, 5, "3-5 years"), (6, 10, "6-10 years"), (11, 20, "11-20 years"),
+                      (21, 100, "21+ years")]
+TOP_COUNTRIES = 8
+MIN_GROUP = 30  # a group with fewer test rows than this is not reported (its coverage would be mostly noise)
+
+
+def interval_scores(model, X, y, breakdown=True):
+    """How the model's salary range does on rows X, y (target: it holds for 80%).
+
+    coverage: share of real salaries inside the range; mean/median width in dollars; interval_score (Gneiting and
+    Raftery: the width plus 2 / alpha times how far a salary lies outside, averaged; lower is better).
+    breakdown: the same coverage for experience groups, the most frequent countries and each survey year: the
+    range is calibrated for rows in general, so some groups are covered more and some less."""
     low, high = model.predict_interval(X)
-    y = np.asarray(y)
-    return {"coverage": float(np.mean((y >= low) & (y <= high))), "mean_width": float(np.mean(high - low))}
+    y = np.asarray(y, dtype=float)
+    inside = (y >= low) & (y <= high)
+    penalty = (2 / CONFORMAL_ALPHA) * (np.maximum(low - y, 0) + np.maximum(y - high, 0))
+    out = {"coverage": float(inside.mean()), "mean_width": float(np.mean(high - low)),
+           "median_width": float(np.median(high - low)), "interval_score": float(np.mean(high - low + penalty)),
+           "n": int(len(y))}
+    if getattr(model, "calibration_rows", 0):
+        out["calibration_rows"], out["offset"] = int(model.calibration_rows), float(model.q_hat)
+    if breakdown:
+        def part(mask):
+            mask = np.asarray(mask)
+            return {"n": int(mask.sum()), "coverage": float(inside[mask].mean()), "mean_width": float(np.mean((high - low)[mask]))}
+
+        out["by_experience"] = {name: part((X["YearsCodePro"] >= a) & (X["YearsCodePro"] <= b))
+                                for a, b, name in EXPERIENCE_BUCKETS
+                                if ((X["YearsCodePro"] >= a) & (X["YearsCodePro"] <= b)).sum() >= MIN_GROUP}
+        top = X["Country"].value_counts().head(TOP_COUNTRIES).index
+        out["by_country"] = {c: part(X["Country"] == c) for c in top if (X["Country"] == c).sum() >= MIN_GROUP}
+        out["by_year"] = {str(int(yr)): part(X["Year"] == yr) for yr in sorted(X["Year"].unique())
+                          if (X["Year"] == yr).sum() >= MIN_GROUP}
+    return out
+
+
+def experience_check(model, X, rows=300, max_years=40, seed=0):
+    """How far the estimate and the two ends of the range can fall as one profile gains a year of experience.
+
+    The same `rows` test profiles are given 0, 1, ... max_years years of experience, everything else unchanged.
+    Returns the largest fall (in dollars, 0 if there is none) of the estimate, the low end and the high end between
+    two neighbouring years, over all those profiles."""
+    sample = X.sample(n=min(rows, len(X)), random_state=seed).reset_index(drop=True)
+    estimate, low, high = [], [], []
+    for years in range(max_years + 1):
+        profile = sample.assign(YearsCodePro=float(years))
+        lo, hi = model.predict_interval(profile)
+        estimate.append(np.asarray(model.predict(profile), dtype=float))
+        low.append(lo)
+        high.append(hi)
+
+    def largest_fall(values):
+        return float(max(0.0, -np.diff(np.array(values), axis=0).min()))
+
+    return {"profiles": len(sample), "estimate_largest_fall": largest_fall(estimate),
+            "low_largest_fall": largest_fall(low), "high_largest_fall": largest_fall(high)}
 
 
 def temporal_check(df, results, fitted, deployed="Decision Tree"):
@@ -131,7 +187,7 @@ def temporal_check(df, results, fitted, deployed="Decision Tree"):
         model = clone(est).fit(tr[FEATURES], tr["Salary"])
         out["models"][name] = scores(te["Salary"], model.predict(te[FEATURES]))
     model = deploy(deployed, clone(fitted[deployed]).fit(tr[FEATURES], tr["Salary"]), tr[FEATURES], tr["Salary"])
-    out["interval"] = interval_scores(model, te[FEATURES], te["Salary"])
+    out["interval"] = interval_scores(model, te[FEATURES], te["Salary"], breakdown=False)
     return out
 
 
@@ -151,8 +207,20 @@ def main():
         print(f"{name:26s} {r['train']['rmse']:11,.0f} {r['test']['rmse']:10,.0f} "
               f"{r['test']['mae']:9,.0f} {r['test']['r2']:8.3f}")
 
-    print(f"\nSalary range (10th-90th percentile of the leaf, nominal 80%): the real salary is inside it for "
-          f"{interval['coverage']:.1%} of the test rows, mean width ${interval['mean_width']:,.0f}")
+    print(f"\nSalary range (nominal 80%): the real salary is inside it for {interval['coverage']:.1%} of the "
+          f"test rows, mean width ${interval['mean_width']:,.0f} (median ${interval['median_width']:,.0f}), "
+          f"interval score {interval['interval_score']:,.0f}")
+    check = interval["experience_check"]
+    print(f"  more experience, same profile: the estimate falls by at most ${check['estimate_largest_fall']:,.0f}, "
+          f"the low end by ${check['low_largest_fall']:,.0f}, the high end by ${check['high_largest_fall']:,.0f} "
+          f"({check['profiles']} test profiles, 0 to 40 years)")
+    for title, key in (("experience", "by_experience"), ("country", "by_country")):
+        print(f"  by {title}: " + ", ".join(f"{k} {v['coverage']:.1%}" for k, v in interval.get(key, {}).items()))
+    years = interval.get("by_year", {})
+    if years:
+        worst = min(years, key=lambda k: years[k]["coverage"])
+        best_year = max(years, key=lambda k: years[k]["coverage"])
+        print(f"  by year: from {years[worst]['coverage']:.1%} ({worst}) to {years[best_year]['coverage']:.1%} ({best_year})")
 
     temporal = temporal_check(df, results, fitted, best)
     print(f"\nForward check: train on years < {temporal['test_year']} "

@@ -30,7 +30,7 @@ def predict_salary(model, country, education, years, year, role="Full-stack", la
 
 
 def predict_range(model, country, education, years, year, role="Full-stack", languages=()):
-    """(estimate, low, high): the model's estimate and the 10th-90th percentile of similar developers."""
+    """(estimate, low, high): the model's estimate and its 80% salary range (see salary_model.py)."""
     X = make_row(country, education, years, year, role, languages)
     low, high = model.predict_interval(X)
     estimate = float(model.predict(X)[0])
@@ -91,8 +91,10 @@ def show_predict_page():
         salary, low, high = predict_range(data["model"], country, education, experience,
                                           data["year"], role, languages)
         st.metric("Estimated salary per year", f"${salary:,.0f}")
-        st.write(f"Most developers like this earn between **${low:,.0f}** and **${high:,.0f}** "
-                 "(10th to 90th percentile of similar survey answers).")
+        held = (data.get("interval") or {}).get("coverage")
+        st.write(f"Salary range: **${low:,.0f}** to **${high:,.0f}**. It is built to contain the real salary of about "
+                 "80% of developers overall; for one particular profile the real share can be higher or lower."
+                 + (f" On survey rows the model had not seen, ranges like this held for {held:.0%} of them." if held else ""))
         show_explanation(data["model"], country, education, experience, data["year"], role, languages)
         m = data.get("metrics")
         if m:
