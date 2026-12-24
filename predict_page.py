@@ -2,10 +2,11 @@ import gzip
 import os
 import pickle
 
+import numpy as np
 import pandas as pd
 import streamlit as st
 
-from salary_data import EDUCATION_LEVELS, LANG_COLUMNS, LANGUAGES, ROLES
+from salary_data import EDUCATION_LEVELS, LANG_COLUMNS, LANGUAGES, MAX_SALARY, MIN_SALARY, ROLES
 import salary_model  # noqa: F401  (the pickled model uses its IntervalTree and BoostedModel classes)
 from salary_explain import explain
 
@@ -25,16 +26,43 @@ def make_row(country, education, years, year, role="Full-stack", languages=()):
     return pd.DataFrame([row])
 
 
+def within_survey_salaries(values):
+    """Cut estimates to the salaries the survey data can contain (the rows outside MIN_SALARY..MAX_SALARY are dropped)."""
+    return np.clip(values, MIN_SALARY, MAX_SALARY)
+
+
 def predict_salary(model, country, education, years, year, role="Full-stack", languages=()):
-    return float(model.predict(make_row(country, education, years, year, role, languages))[0])
+    return float(within_survey_salaries(model.predict(make_row(country, education, years, year, role, languages))[0]))
 
 
 def predict_range(model, country, education, years, year, role="Full-stack", languages=()):
-    """(estimate, low, high): the model's estimate and its 80% salary range (see salary_model.py)."""
+    """(estimate, low, high): the model's estimate and its salary range, all within MIN_SALARY..MAX_SALARY.
+
+    The range is the one the model gives and training measures (salary_model.py), unchanged: it is not stretched to
+    contain the estimate, because then the share of salaries inside it would no longer be the measured one. So the
+    estimate can lie outside the range (the estimate is an average, the range follows percentiles); the page says so."""
     X = make_row(country, education, years, year, role, languages)
     low, high = model.predict_interval(X)
-    estimate = float(model.predict(X)[0])
-    return estimate, min(float(low[0]), estimate), max(float(high[0]), estimate)
+    estimate = float(within_survey_salaries(model.predict(X)[0]))
+    return estimate, float(within_survey_salaries(low[0])), float(within_survey_salaries(high[0]))
+
+
+def range_text(model, low, high, held=None):
+    """The sentence under the salary range: what this model's range is built to do, and no more than that.
+
+    The range of a calibrated gradient booster is built to hold for 80% of developers. The leaf percentiles of the
+    decision tree, and a model saved before the range was calibrated, are not: the page does not promise 80% for them.
+    held: the share of unseen survey rows inside the range, measured when the model was trained."""
+    text = f"Salary range: **${low:,.0f}** to **${high:,.0f}**. "
+    if getattr(model, "calibrated", False):
+        text += ("It is built to contain the real salary of about 80% of developers overall; "
+                 "for one particular profile the real share can be higher or lower.")
+    else:
+        text += ("It shows the 10th to 90th percentile of the salaries of similar developers in the survey. It is not "
+                 "calibrated, so the share of real salaries inside it can be well below 80%.")
+    if held:
+        text += f" On survey rows the model had not seen, ranges like this held for {held:.0%} of them."
+    return text
 
 
 EXPERIENCE_CURVE = range(0, 31)
@@ -44,7 +72,8 @@ def experience_curve(model, country, education, year, role="Full-stack", languag
     """The estimate for 0 to 30 years of experience, everything else as given (one pandas Series)."""
     rows = pd.concat([make_row(country, education, y, year, role, languages) for y in EXPERIENCE_CURVE],
                      ignore_index=True)
-    return pd.Series(model.predict(rows), index=list(EXPERIENCE_CURVE), name="Estimated salary (USD per year)")
+    return pd.Series(within_survey_salaries(model.predict(rows)), index=list(EXPERIENCE_CURVE),
+                     name="Estimated salary (USD per year)")
 
 
 def show_explanation(model, country, education, experience, year, role, languages):
@@ -92,9 +121,11 @@ def show_predict_page():
                                           data["year"], role, languages)
         st.metric("Estimated salary per year", f"${salary:,.0f}")
         held = (data.get("interval") or {}).get("coverage")
-        st.write(f"Salary range: **${low:,.0f}** to **${high:,.0f}**. It is built to contain the real salary of about "
-                 "80% of developers overall; for one particular profile the real share can be higher or lower."
-                 + (f" On survey rows the model had not seen, ranges like this held for {held:.0%} of them." if held else ""))
+        st.write(range_text(data["model"], low, high, held))
+        if not low <= salary <= high:
+            st.caption("The estimate lies outside this range: the estimate is an average and the range follows the "
+                       "10th and 90th percentile of salaries, and for a very uneven group of salaries the two can "
+                       "disagree. Rely on the range.")
         show_explanation(data["model"], country, education, experience, data["year"], role, languages)
         m = data.get("metrics")
         if m:

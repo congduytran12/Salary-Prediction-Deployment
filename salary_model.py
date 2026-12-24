@@ -17,8 +17,22 @@ from salary_data import MAX_SALARY, MIN_SALARY
 QUANTILES = (0.1, 0.9)
 
 
+def settle_crossed(low, high):
+    """Where a range's ends have passed each other (a negative offset larger than half its width), put both in the middle."""
+    crossed = low > high
+    middle = (low + high) / 2
+    return np.where(crossed, middle, low), np.where(crossed, middle, high)
+
+
 class IntervalTree:
-    """Wraps a fitted Pipeline(prep, DecisionTreeRegressor) and stores per-leaf salary percentiles."""
+    """Wraps a fitted Pipeline(prep, DecisionTreeRegressor) and stores per-leaf salary percentiles.
+
+    It keeps neither promise that the page and the README make for the deployed gradient booster: the range is not
+    calibrated (the percentiles come from the rows the tree was fitted on) and the estimate is not constrained to
+    rise with experience. The two flags below let the page say so instead of promising them."""
+
+    calibrated = False
+    monotone_in_experience = False
 
     def __init__(self, pipeline: Pipeline, quantiles=QUANTILES):
         self.pipeline = pipeline
@@ -120,6 +134,17 @@ class BoostedModel:
         self.quantiles = quantiles
         self.low_model = self.high_model = self.background = None
 
+    @property
+    def calibrated(self):
+        """True if the range was moved by an offset measured on held-out rows (an older pickle, or a model fitted on
+        too few rows to hold any out, was not: its range is the raw output of the two percentile boosters)."""
+        return self.calibration_rows > 0
+
+    @property
+    def monotone_in_experience(self):
+        """True if the estimate is constrained never to fall with more years of experience (see MONOTONE)."""
+        return self.pipeline.named_steps["model"].monotonic_cst is not None
+
     def fit_intervals(self, X, y, calibration_share=CALIBRATION_SHARE, seed=0):
         """Fit the percentile boosters on most rows, calibrate their range on the rest, and pick the background rows.
 
@@ -160,8 +185,5 @@ class BoostedModel:
     def predict_interval(self, X):
         """(low, high) arrays: the 10th and 90th percentile boosters, put in order, moved by q_hat, cut to the data's range."""
         low, high = self._raw_interval(X)
-        low, high = low - self.q_hat, high + self.q_hat
-        crossed = low > high  # only for a negative q_hat larger than half the range: fall back to the middle
-        middle = (low + high) / 2
-        low, high = np.where(crossed, middle, low), np.where(crossed, middle, high)
+        low, high = settle_crossed(low - self.q_hat, high + self.q_hat)  # crossed only for a negative q_hat
         return np.clip(low, MIN_SALARY, MAX_SALARY), np.clip(high, MIN_SALARY, MAX_SALARY)

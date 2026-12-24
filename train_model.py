@@ -119,8 +119,10 @@ def deploy(name, estimator, X, y):
     return IntervalTree(estimator).fit_intervals(X, y)
 
 
-EXPERIENCE_BUCKETS = [(0, 2, "0-2 years"), (3, 5, "3-5 years"), (6, 10, "6-10 years"), (11, 20, "11-20 years"),
-                      (21, 100, "21+ years")]
+# (from, until, name): from <= years < until. The bands touch, so no value falls between them: the survey also holds
+# fractional years (midpoints of answer ranges such as 2.5 or 5.5), which integer edges like "2" and "3" would drop.
+EXPERIENCE_BUCKETS = [(0, 3, "0-2 years"), (3, 6, "3-5 years"), (6, 11, "6-10 years"), (11, 21, "11-20 years"),
+                      (21, float("inf"), "21+ years")]
 TOP_COUNTRIES = 8
 MIN_GROUP = 30  # a group with fewer test rows than this is not reported (its coverage would be mostly noise)
 
@@ -146,14 +148,24 @@ def interval_scores(model, X, y, breakdown=True):
             mask = np.asarray(mask)
             return {"n": int(mask.sum()), "coverage": float(inside[mask].mean()), "mean_width": float(np.mean((high - low)[mask]))}
 
-        out["by_experience"] = {name: part((X["YearsCodePro"] >= a) & (X["YearsCodePro"] <= b))
-                                for a, b, name in EXPERIENCE_BUCKETS
-                                if ((X["YearsCodePro"] >= a) & (X["YearsCodePro"] <= b)).sum() >= MIN_GROUP}
+        bands = {name: (X["YearsCodePro"] >= a) & (X["YearsCodePro"] < b) for a, b, name in EXPERIENCE_BUCKETS}
+        out["by_experience"] = {name: part(mask) for name, mask in bands.items() if mask.sum() >= MIN_GROUP}
         top = X["Country"].value_counts().head(TOP_COUNTRIES).index
         out["by_country"] = {c: part(X["Country"] == c) for c in top if (X["Country"] == c).sum() >= MIN_GROUP}
         out["by_year"] = {str(int(yr)): part(X["Year"] == yr) for yr in sorted(X["Year"].unique())
                           if (X["Year"] == yr).sum() >= MIN_GROUP}
     return out
+
+
+def missing_guarantees(model):
+    """What the README and the prediction page promise for the deployed gradient booster that this model does not give
+    (an empty list for a calibrated, experience-constrained BoostedModel)."""
+    missing = []
+    if not getattr(model, "calibrated", False):
+        missing.append("a salary range calibrated to hold for 80% of developers")
+    if not getattr(model, "monotone_in_experience", False):
+        missing.append("an estimate that never falls with more years of experience")
+    return missing
 
 
 def experience_check(model, X, rows=300, max_years=40, seed=0):
@@ -232,6 +244,10 @@ def main():
 
     # Refit the deployed model on all data; its salary range comes from the same data.
     final = deploy(best, clone(fitted[best]).fit(df[FEATURES], df["Salary"]), df[FEATURES], df["Salary"])
+    missing = missing_guarantees(final)
+    if missing:
+        print(f"\nNote: the deployed {best} model lacks {' and '.join(missing)}. The prediction page does not "
+              "promise them for it (README, Prediction range).")
     payload = {
         "model": final,
         "model_name": best,
