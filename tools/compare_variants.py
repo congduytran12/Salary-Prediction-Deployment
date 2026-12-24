@@ -27,6 +27,7 @@ import argparse
 import json
 import os
 import sys
+import tempfile
 import time
 
 import numpy as np
@@ -36,7 +37,8 @@ from sklearn.model_selection import train_test_split
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from salary_data import DATA_DIR, MAX_SALARY, MIN_SALARY, load_survey  # noqa: E402
-from salary_model import CONFORMAL_ALPHA, QUANTILE_PARAMS, QUANTILES, boosting_pipeline, conformal_offset  # noqa: E402
+from salary_model import (CONFORMAL_ALPHA, QUANTILE_PARAMS, QUANTILES, boosting_pipeline, conformal_offset,  # noqa: E402
+                          settle_crossed)
 from train_model import FEATURES  # noqa: E402
 
 CALIBRATION_SHARE = 0.2   # of the training rows
@@ -92,12 +94,33 @@ def predict_pair(pair, X):
 
 
 def cqr_range(pair, X_cal, y_cal, X_test, log):
-    """(low, high, offset): the percentile range of X_test, moved by the conformal offset measured on the calibration rows."""
+    """(low, high, offset): the percentile range of X_test, moved by the conformal offset measured on the calibration rows.
+
+    A negative offset larger than half of a range's width would turn that range round (low above high); such a range
+    is put in the middle instead, the same way the app's BoostedModel does."""
     low_c, high_c = predict_pair(pair, X_cal)
     z = to_target(y_cal, log)
     offset = conformal_offset(np.maximum(low_c - z, z - high_c))
     low, high = predict_pair(pair, X_test)
-    return from_target(low - offset, log), from_target(high + offset, log), offset
+    low, high = settle_crossed(low - offset, high + offset)
+    return from_target(low, log), from_target(high, log), offset
+
+
+def save_json(path, payload):
+    """Write the file in one step: a run that is stopped (or fails) while writing leaves the earlier file, never half of one.
+
+    The data goes to a temporary file in the same folder, which then replaces `path`. Two runs that write the same
+    path cannot corrupt it either, but the later one replaces the earlier one's runs: give each run its own --out."""
+    folder = os.path.dirname(os.path.abspath(path))
+    handle, temporary = tempfile.mkstemp(dir=folder, prefix=os.path.basename(path) + ".", suffix=".tmp")
+    try:
+        with os.fdopen(handle, "w") as f:
+            json.dump(payload, f, indent=1)
+        os.replace(temporary, path)
+    except BaseException:
+        if os.path.exists(temporary):
+            os.remove(temporary)
+        raise
 
 
 def experience_curves(model, X, log):
@@ -209,7 +232,8 @@ def main():
     ap.add_argument("--only", help="comma-separated variants, e.g. dollars,log+monotone (default: all four)")
     ap.add_argument("--pair-iters", type=int, default=QUANTILE_PARAMS["max_iter"],
                     help="most boosting rounds of the 10th and 90th percentile boosters")
-    ap.add_argument("--out", default=None)
+    ap.add_argument("--out", default=None, help="file for the runs (default metrics_variants[_forward].json); "
+                                                "replaced in one step after every seed, so use one file per run")
     ap.add_argument("--summary", metavar="FILE", help="print the table of a file written by an earlier run and stop")
     args = ap.parse_args()
     if args.summary:
@@ -225,9 +249,9 @@ def main():
     runs = []
     for seed in range(args.seeds):
         runs += run_seed(df, seed, args.forward, only, args.pair_iters, log=lambda s: print(s, flush=True))
-        with open(out, "w") as f:  # after every seed, so a stopped run keeps what it has
-            json.dump({"mode": "forward" if args.forward else "random", "calibration_share": CALIBRATION_SHARE,
-                       "alpha": CONFORMAL_ALPHA, "rows": len(df), "runs": runs}, f, indent=1)
+        # after every seed, so a stopped run keeps what it has (and never a half-written file)
+        save_json(out, {"mode": "forward" if args.forward else "random", "calibration_share": CALIBRATION_SHARE,
+                        "alpha": CONFORMAL_ALPHA, "rows": len(df), "runs": runs})
     print_summary(runs)
     print("Saved", out)
 
